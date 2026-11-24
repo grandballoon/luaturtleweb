@@ -4,7 +4,7 @@
 # With ANGLE 120, MAX 11 and LIST [3 4 6 7] the loop's vectors sum to
 # 22 (v0 + v1 + v2) = 0, so the figure is unexpectedly closed (figure 3.11).
 #
-# Runs forever, like the book's REPEAT FOREVER; close the window to stop.
+# Runs forever, like the book's REPEAT FOREVER; close the window to stop it.
 
 from turtle import *
 
@@ -38,4 +38,7 @@ speed(0)
 penup()
 goto(-70, -85)  # so figure 3.11 comes out centered
 pendown()
-gspiro(20, 120, 11, [3, 4, 6, 7])
+try:
+    gspiro(20, 120, 11, [3, 4, 6, 7])
+except Terminator:
+    pass  # the window was closed, which ends the drawing

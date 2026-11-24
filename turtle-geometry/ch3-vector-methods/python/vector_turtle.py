@@ -7,7 +7,7 @@
 # imported as a module rather than with *, and this turtle's procedures
 # can take their names.
 #
-# Runs forever, like the book's REPEAT FOREVER; close the window to stop.
+# Runs forever, like the book's REPEAT FOREVER; close the window to stop it.
 
 import math
 import turtle
@@ -112,4 +112,7 @@ back(131)
 right(18)
 pendown()
 print("vector turtle at", xcor(), ycor(), "heading", heading())
-poly(250, 144)
+try:
+    poly(250, 144)
+except turtle.Terminator:
+    pass  # the window was closed, which ends the drawing

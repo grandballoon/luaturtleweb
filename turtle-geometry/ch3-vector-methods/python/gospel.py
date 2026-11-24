@@ -11,7 +11,7 @@
 # - The doubled angle is reduced modulo 360, as the book does when it lists
 #   the turns, so it stays small; the turns are the same either way.
 #
-# Runs forever; close the window to stop.
+# Runs forever; close the window to stop it.
 
 from turtle import *
 
@@ -31,4 +31,7 @@ speed(0)
 penup()
 goto(15, -85)  # so figure 3.12a comes out centered
 pendown()
-gospel(150, 40)
+try:
+    gospel(150, 40)
+except Terminator:
+    pass  # the window was closed, which ends the drawing

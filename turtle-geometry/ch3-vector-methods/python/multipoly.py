@@ -2,7 +2,7 @@
 # The input is a list of (side, angle) pairs, one per POLY: a side of each
 # in turn, then around the list again, forever.
 #
-# Runs forever, like the book's REPEAT FOREVER; close the window to stop.
+# Runs forever, like the book's REPEAT FOREVER; close the window to stop it.
 
 import math
 from turtle import *
@@ -48,4 +48,7 @@ setup(900, 640)
 speed(0)
 tracer(8)  # thousands of tiny sides: show every 8th screen update, for speed
 start_centered([(3, 1), (3, 8), (3, 16), (3, 2)])
-quadrapoly(3, 1, 8, 16, 2)
+try:
+    quadrapoly(3, 1, 8, 16, 2)
+except Terminator:
+    pass  # the window was closed, which ends the drawing

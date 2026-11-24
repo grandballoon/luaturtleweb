@@ -4,7 +4,7 @@
 # default ("standard" mode): heading 0 faces right and headings grow
 # counterclockwise.
 #
-# Runs forever, like the book's REPEAT FOREVER; close the window to stop.
+# Runs forever, like the book's REPEAT FOREVER; close the window to stop it.
 
 import math
 from turtle import *
@@ -49,4 +49,7 @@ def start_centered(side1, angle1, side2, angle2):
 setup(900, 640)
 speed(0)
 start_centered(150, 90, 150, 320)
-duopoly(150, 90, 150, 320)
+try:
+    duopoly(150, 90, 150, 320)
+except Terminator:
+    pass  # the window was closed, which ends the drawing
