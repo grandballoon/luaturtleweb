@@ -15,10 +15,14 @@
 --
 -- Operators: v + w, v - w, -v, k * v, v * k, v / k, v == w, tostring(v).
 -- Fields: v.x, v.y, v.z (the first three components) and #v (how many).
--- Methods: v:dot(w), v:length(), v:unit(), v:perp() (2D), and v:rotate(a)
--- (2D, a in degrees, counterclockwise) or v:rotate(a, toward) in any
--- dimension: (cos a) v + (sin a) toward, the turn of v toward a
+-- Methods: v:dot(w), v:cross(w), v:length(), v:unit(), v:perp() (2D), and
+-- v:rotate(a) (2D, a in degrees, counterclockwise) or v:rotate(a, toward)
+-- in any dimension: (cos a) v + (sin a) toward, the turn of v toward a
 -- perpendicular vector of the same length.
+--
+-- Matrices (matrix.lua) multiply vectors: M * v. A vector hands any product
+-- with a value that is neither a number nor a vector to that value's own
+-- multiplication, so the matrix module decides what v * M means.
 --
 -- No operation changes a vector; each returns a new one. Adding a field
 -- (v.x = 5) is an error, since it would hide the component it names.
@@ -84,6 +88,9 @@ end
 
 M.is_vector = is_vector
 
+-- A vector from a list of numbers, unchecked, for matrix.lua's results.
+M.from_list = make
+
 ----------------------------------------------------------------
 -- Operators
 ----------------------------------------------------------------
@@ -112,13 +119,16 @@ function Vector.__unm(v)
     return make(negative)
 end
 
--- k * v or v * k. Two vectors don't multiply: v:dot(w) says which product.
+-- k * v or v * k. Two vectors don't multiply: v:dot(w) or v:cross(w) says
+-- which product. Any other operand with its own * (a matrix) decides.
 function Vector.__mul(a, b)
     if is_vector(a) and is_vector(b) then
-        fail("*: can't multiply two vectors; use v:dot(w) for the dot product")
+        fail("*: can't multiply two vectors; use v:dot(w) or v:cross(w)")
     end
     local k, v = a, b
     if is_vector(a) then k, v = b, a end
+    local other = type(k) == "table" and getmetatable(k)
+    if other and other ~= Vector and other.__mul then return other.__mul(a, b) end
     check_number("*", k)
     local product = {}
     for i = 1, #v do product[i] = k * v[i] end
@@ -135,7 +145,7 @@ function Vector.__div(v, k)
 end
 
 function Vector.__eq(v, w)
-    if #v ~= #w then return false end
+    if not (is_vector(v) and is_vector(w)) or #v ~= #w then return false end
     for i = 1, #v do
         if v[i] ~= w[i] then return false end
     end
@@ -146,8 +156,14 @@ end
 -- Lua 5.4 and LuaJIT; others to 4 significant decimals at most.
 local function show(x)
     if x == math.floor(x) and math.abs(x) < 1e15 then return string.format("%d", x) end
-    return (string.format("%.4f", x):gsub("0+$", ""))
+    -- Rounding can leave a whole number (0.99999 reads 1.0000) or a negative
+    -- zero (-0.00001 reads -0.0000): those print as 1 and 0.
+    local shown = string.format("%.4f", x):gsub("0+$", ""):gsub("%.$", "")
+    if shown == "-0" then return "0" end
+    return shown
 end
+
+M.show = show
 
 function Vector.__tostring(v)
     local parts = {}
@@ -177,6 +193,22 @@ function methods.dot(v, w)
     local sum = 0
     for i = 1, #v do sum = sum + v[i] * w[i] end
     return sum
+end
+
+-- In 3D, the vector perpendicular to v and w, as long as the parallelogram
+-- they span is big, pointing by the right-hand rule. In 2D, that
+-- parallelogram's signed area: positive when w is counterclockwise of v.
+function methods.cross(v, w)
+    check_vector("cross", v)
+    check_vector("cross", w)
+    check_same_size("cross", v, w)
+    if #v == 2 then return v[1] * w[2] - v[2] * w[1] end
+    if #v ~= 3 then fail("cross: works on 2D and 3D vectors, not " .. #v .. "D") end
+    return make({
+        v[2] * w[3] - v[3] * w[2],
+        v[3] * w[1] - v[1] * w[3],
+        v[1] * w[2] - v[2] * w[1],
+    })
 end
 
 function methods.length(v)

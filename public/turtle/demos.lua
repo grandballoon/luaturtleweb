@@ -115,6 +115,7 @@ return {
     ["v + w, v - w, k * v, v / k"] = 'local v, w = vec(100, 0), vec(0, 60)\npencolor("royalblue")\nline({0, 0}, v)\nline(v, v + w)\npencolor("crimson")\nline({0, 0}, v + w)\nprint(v + w, 2 * v, v / 4, -w)',
     ["v.x, v.y, v.z"]     = 'local v = vec(3, 4, 5)\nprint(v.x, v.y, v.z)\nprint(v[1], v[2], v[3])',
     ["v:dot(w)"]          = 'print(vec(1, 2):dot(vec(3, 4)))\nprint(vec(1, 0):dot(vec(0, 1)))',
+    ["v:cross(w)"]        = 'local v, w = vec(120, 0), vec(40, 80)\nfillcolor("lightblue")\nbegin_fill()\nsetpos(v)\nsetpos(v + w)\nsetpos(w)\nhome()\nend_fill()\nprint(v:cross(w))\nprint(vec(1, 0, 0):cross(vec(0, 1, 0)))',
     ["v:length()"]        = 'local v = vec(90, 120)\nline({0, 0}, v)\nprint(v:length())',
     ["v:unit()"]          = 'local v = vec(90, 120)\nline({0, 0}, v)\npensize(4)\npencolor("crimson")\nline({0, 0}, 50 * v:unit())\nprint(v:unit())',
     ["v:perp()"]          = 'local v = vec(120, 40)\nline({0, 0}, v)\npencolor("crimson")\nline({0, 0}, v:perp())\nprint(v:perp())',
@@ -124,4 +125,17 @@ return {
     -- Trigonometry
     ["sin(degrees)"]      = 'teleport(-90, 0)\nfor angle = 0, 360, 10 do\n    setpos(angle / 2 - 90, 80 * sin(angle))\nend\nprint(sin(30), sin(90), sin(180))',
     ["cos(degrees)"]      = 'teleport(-90, 80)\nfor angle = 0, 360, 10 do\n    setpos(angle / 2 - 90, 80 * cos(angle))\nend\nprint(cos(0), cos(60), cos(90))',
+
+    -- Matrices
+    ["mat(i, j)"]         = 'local M = mat(vec(1, 0.5), vec(-0.5, 1))\npencolor("lightgray")\nfor k = -4, 4 do\n    line(M * vec(30 * k, -120), M * vec(30 * k, 120))\n    line(M * vec(-120, 30 * k), M * vec(120, 30 * k))\nend\npensize(3)\npencolor("seagreen")\nline({0, 0}, 60 * M[1])\npencolor("crimson")\nline({0, 0}, 60 * M[2])\nprint(M)',
+    ["mat(i, j, k)"]      = 'local M = mat(vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 2))\nprint(M)\nprint(M * vec(1, 1, 1))',
+    ["M * v"]             = 'local M = mat(vec(1, 1), vec(-1, 1))\nlocal v = vec(60, 30)\npencolor("gray")\nline({0, 0}, v)\npencolor("royalblue")\nline({0, 0}, v.x * M[1])\nline(v.x * M[1], v.x * M[1] + v.y * M[2])\npensize(3)\npencolor("crimson")\nline({0, 0}, M * v)\nprint(M * v)',
+    ["M * N"]             = 'local turn = mat(vec(0, 1), vec(-1, 0))\nlocal shear = mat(vec(1, 0), vec(1, 1))\nlocal v = vec(80, 40)\nline({0, 0}, v)\npencolor("royalblue")\nline({0, 0}, shear * v)\npencolor("crimson")\nline({0, 0}, (turn * shear) * v)\nprint(turn * shear)',
+    ["M[1], M[2]"]        = 'local M = mat(vec(2, 1), vec(-1, 1))\npensize(3)\npencolor("seagreen")\nline({0, 0}, 50 * M[1])\npencolor("crimson")\nline({0, 0}, 50 * M[2])\nprint(M[1], M[2])',
+    ["M ^ n"]             = 'local M = mat(vec(0.9, 0.3), vec(-0.3, 0.9))\nlocal v = vec(150, 0)\nfor n = 0, 12 do\n    line({0, 0}, M ^ n * v)\nend\nprint(M ^ 4 * M ^ -4)',
+    ["M:det()"]           = 'local M = mat(vec(3, 0), vec(1, 2))\nfillcolor("lightblue")\nbegin_fill()\nsetpos(40 * M[1])\nsetpos(40 * (M[1] + M[2]))\nsetpos(40 * M[2])\nhome()\nend_fill()\nprint(M:det())',
+    ["M:inverse()"]       = 'local M = mat(vec(1, 1), vec(-1, 1))\nlocal v = vec(80, 20)\nprint(M:inverse())\nprint(M:inverse() * (M * v))',
+    ["M:transpose()"]     = 'local M = mat(vec(1, 2), vec(3, 4))\nprint(M)\nprint(M:transpose())',
+    ["M:trace()"]         = 'local M = mat(vec(3, 1), vec(1, 3))\nprint(M:trace())',
+    ["M:rank()"]          = 'print(mat(vec(1, 2), vec(3, 4)):rank())\nprint(mat(vec(1, 2), vec(2, 4)):rank())\nprint(mat(vec(0, 0), vec(0, 0)):rank())',
 }

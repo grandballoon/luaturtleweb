@@ -117,6 +117,10 @@ return {
     -- Vectors
     vec        = { "local v = vec(3, 4)", "local v = vec(1, 2, 3)", "setpos(vec(100, 0) + vec(0, 50))" },
 
+    -- Matrices
+    mat        = { "local M = mat(vec(1, 1), vec(-1, 1))", "local M = mat(vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 2))",
+                   "setpos(mat(vec(0, 1), vec(-1, 0)) * vec(100, 0))" },
+
     -- Trigonometry
     sin        = { "print(sin(30))", "setpos(100 * cos(45), 100 * sin(45))" },
     cos        = { "print(cos(60))", "setpos(100 * cos(45), 100 * sin(45))" },

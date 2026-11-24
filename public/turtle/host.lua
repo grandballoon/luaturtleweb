@@ -46,6 +46,7 @@ local Plane    = require("turtle.plane")
 local UI       = require("turtle.ui")
 local colors   = require("turtle.colors")
 local Vector   = require("turtle.vector")
+local Matrix   = require("turtle.matrix")
 local degrees  = require("turtle.degrees")
 
 local Host = {}
@@ -80,6 +81,12 @@ end
 ----------------------------------------------------------------
 
 local NUMBER, WHOLE, COUNT, POSITIVE = args.NUMBER, args.WHOLE, args.COUNT, args.POSITIVE
+
+-- A matrix's column: a vector, or a number for a matrix with one row.
+local function COLUMN(v)
+    if Vector.is_vector(v) or NUMBER(v) == nil then return nil end
+    return "a vector or a number"
+end
 local ALIGN = args.one_of("left", "center", "right")
 local UNITS = args.one_of("equal", "stretch")
 local function UNITS_OR_BOX(v)
@@ -715,6 +722,19 @@ function Host.new(opts)
                 a:opt("w", NUMBER)
             end,
             run = Vector.vec,
+        },
+
+        -- A matrix: a transformation, written as where each basis vector
+        -- lands (see matrix.lua). Up to four columns, as vec has up to four
+        -- components.
+        mat = {
+            check = function(a)
+                a:req("column 1", COLUMN)
+                a:opt("column 2", COLUMN)
+                a:opt("column 3", COLUMN)
+                a:opt("column 4", COLUMN)
+            end,
+            run = Matrix.mat,
         },
 
         -- Trigonometry in degrees, like the turtle's turns (see degrees.lua).

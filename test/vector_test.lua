@@ -90,6 +90,8 @@ end)
 test("tostring shows whole numbers bare and others to 4 decimals", function()
     eq(tostring(vec(3, 4)), "(3, 4)")
     eq(tostring(vec(-1, 0.5, 1 / 3)), "(-1, 0.5, 0.3333)")
+    -- Rounded to a whole number or to zero, not "1." or "-0."
+    eq(tostring(vec(0.99999999, -0.00000001)), "(1, 0)")
 end)
 
 -- Methods -------------------------------------------------------------------
@@ -99,6 +101,18 @@ test("dot, length and unit", function()
     eq(vec(1, 0, 0):dot(vec(0, 1, 0)), 0)
     eq(vec(3, 4):length(), 5)
     eq(vec(3, 4):unit(), { 0.6, 0.8 })
+end)
+
+test("cross is perpendicular in 3D and a signed area in 2D", function()
+    eq(vec(1, 0, 0):cross(vec(0, 1, 0)), { 0, 0, 1 })
+    eq(vec(0, 1, 0):cross(vec(1, 0, 0)), { 0, 0, -1 })
+    eq(vec(2, 3, 4):cross(vec(5, 6, 7)), { -3, 6, -3 })
+    eq(vec(3, 0):cross(vec(1, 2)), 6)
+    eq(vec(1, 2):cross(vec(3, 0)), -6)
+    fails_with(function() return vec(1, 2, 3, 4):cross(vec(1, 2, 3, 4)) end,
+        "cross: works on 2D and 3D vectors, not 4D")
+    fails_with(function() return vec(1, 2):cross(vec(1, 2, 3)) end,
+        "cross: can't combine a 2D vector and a 3D vector")
 end)
 
 test("perp turns a 2D vector a quarter turn counterclockwise", function()
@@ -142,7 +156,7 @@ test("mismatched or missing operands say what went wrong", function()
     fails_with(function() return vec(1, 2) + vec(1, 2, 3) end, "+: can't combine a 2D vector and a 3D vector")
     fails_with(function() return vec(1, 2) + 1 end, "+: expected a vector, got 1")
     fails_with(function() return vec(1, 2) * vec(3, 4) end,
-        "*: can't multiply two vectors; use v:dot(w) for the dot product")
+        "*: can't multiply two vectors; use v:dot(w) or v:cross(w)")
     fails_with(function() return vec(1, 2) * "2" end, '*: expected a number, got "2"')
     fails_with(function() return vec(1, 2) / 0 end, "/: can't divide a vector by 0")
 end)
