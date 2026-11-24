@@ -10,7 +10,8 @@
 --       along it to the center (r cos theta)
 --   t:wavecircle(radius, waves, heading, extent, steps)
 --       circle(), then the waves named in waves ("sin", "cos", "tan",
---       "csc", "sec", "cot"), unrolled from the center along heading
+--       "csc", "sec", "cot"), unrolled along heading from where
+--       that direction leaves the circle
 --
 -- theta is in radians, measured counterclockwise from the way the turtle
 -- faces when the circle starts: that direction is the circle's x-axis.
@@ -72,10 +73,10 @@ Trig.WAVES = {
 }
 
 -- The wave y = r f(t) for t from 0 to extent radians, with x = r t along
--- heading from (cx, cy). Values past clip radii (near tan's, sec's, ...
+-- heading from (ox, oy). Values past clip radii (near tan's, sec's, ...
 -- asymptotes) are left out, so the wave comes back as a list of pieces,
 -- each a list of points to join.
-function Trig.wave(f, cx, cy, heading, r, extent, steps, clip)
+function Trig.wave(f, ox, oy, heading, r, extent, steps, clip)
     local h = heading * RAD
     local ux, uy = math.cos(h), math.sin(h)      -- along the wave's x-axis
     local vx, vy = -uy, ux                       -- along its y-axis
@@ -91,7 +92,7 @@ function Trig.wave(f, cx, cy, heading, r, extent, steps, clip)
                 pieces[#pieces + 1] = piece
             end
             local x, y = r * t, r * v
-            piece[#piece + 1] = { cx + x * ux + y * vx, cy + x * uy + y * vy }
+            piece[#piece + 1] = { ox + x * ux + y * vx, oy + x * uy + y * vy }
             last = v
         else
             piece, last = nil, nil
@@ -204,11 +205,12 @@ function TrigTurtle:wavecircle(radius, waves, heading, extent, steps)
     self:circle(radius, extent, steps)
     if type(waves) == "string" then waves = { waves } end
     local helper = self:_helper()
+    local ox, oy = Trig.at(cx, cy, heading, r, 0)     -- the edge, along heading
     local samples = math.max(60, math.floor(math.abs(extent)))
     for _, name in ipairs(waves) do
         local f = Trig.WAVES[name]
         if not f then error("wavecircle knows sin, cos, tan, csc, sec and cot, not " .. tostring(name), 2) end
-        local pieces = Trig.wave(f, cx, cy, heading, r, extent * RAD, samples, STYLE.clip)
+        local pieces = Trig.wave(f, ox, oy, heading, r, extent * RAD, samples, STYLE.clip)
         for _, piece in ipairs(pieces) do
             if #piece > 1 then helper:_polyline(piece, STYLE.waves[name]) end
         end
@@ -232,7 +234,7 @@ t:pencolor("black")
 
 -- A tangent at 45 degrees, top left.
 t:teleport(-W / 4, H / 2 - 1.6 * u - u)
-t:tancircle(u, math.pi / 4)
+t:tancircle(u, math.pi / 4)  
 
 -- The reference triangle at 60 degrees, top right.
 t:teleport(W / 4, H / 2 - 1.6 * u - u)
