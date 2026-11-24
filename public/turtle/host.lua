@@ -46,6 +46,7 @@ local Plane    = require("turtle.plane")
 local UI       = require("turtle.ui")
 local colors   = require("turtle.colors")
 local Vector   = require("turtle.vector")
+local degrees  = require("turtle.degrees")
 
 local Host = {}
 
@@ -715,6 +716,10 @@ function Host.new(opts)
             end,
             run = Vector.vec,
         },
+
+        -- Trigonometry in degrees, like the turtle's turns (see degrees.lua).
+        sin = { check = function(a) a:req("degrees", NUMBER) end, run = degrees.sin },
+        cos = { check = function(a) a:req("degrees", NUMBER) end, run = degrees.cos },
 
         bgcolor = {
             check = color,

@@ -108,6 +108,7 @@ async function initLua() {
         'turtle/random.lua',
         'turtle/plane.lua',
         'turtle/ui.lua',
+        'turtle/degrees.lua',
         'turtle/vector.lua',
         'turtle/host.lua',
         'turtle/turtle_web.lua',

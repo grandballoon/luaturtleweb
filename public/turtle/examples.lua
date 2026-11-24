@@ -116,4 +116,8 @@ return {
 
     -- Vectors
     vec        = { "local v = vec(3, 4)", "local v = vec(1, 2, 3)", "setpos(vec(100, 0) + vec(0, 50))" },
+
+    -- Trigonometry
+    sin        = { "print(sin(30))", "setpos(100 * cos(45), 100 * sin(45))" },
+    cos        = { "print(cos(60))", "setpos(100 * cos(45), 100 * sin(45))" },
 }

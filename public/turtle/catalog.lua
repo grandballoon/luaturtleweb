@@ -242,4 +242,13 @@ return {
               insert = "print(vec(1, 0, 0):rotate(90, vec(0, 0, 1)))", params = { { "angle", "number" }, { "toward", "any" } } },
         },
     },
+    {
+        title = "Trigonometry",
+        commands = {
+            { call = "sin(degrees)", about = "Sine of an angle in degrees, the unit turtles turn in (math.sin takes radians)",
+              insert = "print(sin(30))", params = { { "degrees", "number" } } },
+            { call = "cos(degrees)", about = "Cosine of an angle in degrees, the unit turtles turn in (math.cos takes radians)",
+              insert = "print(cos(60))", params = { { "degrees", "number" } } },
+        },
+    },
 }

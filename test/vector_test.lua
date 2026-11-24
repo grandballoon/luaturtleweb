@@ -1,8 +1,10 @@
 -- test/vector_test.lua
 --
 -- Vectors (public/turtle/vector.lua) as plain values: arithmetic, fields,
--- methods, printing, and the errors a learner sees. Then the host's vec()
--- and line() commands, and vectors passed where commands take a point.
+-- methods, printing, and the errors a learner sees; and the trigonometry in
+-- degrees they rotate with (public/turtle/degrees.lua). Then the host's
+-- vec(), sin(), cos() and line() commands, and vectors passed where
+-- commands take a point.
 --
 -- Run from the repo root:  lua test/vector_test.lua
 
@@ -11,6 +13,7 @@ package.path = "public/?.lua;" .. package.path
 local Host   = require("turtle.host")
 local Vector = require("turtle.vector")
 local vec    = Vector.vec
+local Degrees = require("turtle.degrees")
 
 local failures, passed = 0, 0
 
@@ -117,6 +120,22 @@ test("rotate toward a perpendicular vector works in any dimension", function()
     eq(H:rotate(45, U), { math.sqrt(0.5), 0, math.sqrt(0.5) })
 end)
 
+test("sin and cos take degrees and are exact at multiples of 30", function()
+    local sin, cos = Degrees.sin, Degrees.cos
+    -- Exact, not merely close: compared with ==.
+    assert(sin(0) == 0 and sin(30) == 0.5 and sin(90) == 1 and sin(180) == 0)
+    assert(sin(210) == -0.5 and sin(270) == -1 and sin(-90) == -1 and sin(720 + 150) == 0.5)
+    assert(cos(0) == 1 and cos(60) == 0.5 and cos(90) == 0 and cos(180) == -1 and cos(120) == -0.5)
+    eq(sin(45), math.sqrt(0.5))
+    eq(cos(45), math.sqrt(0.5))
+    eq(sin(10), math.sin(math.rad(10)))
+end)
+
+test("rotating by a multiple of 90 degrees lands exactly", function()
+    assert(vec(100, 0):rotate(90) == vec(0, 100))
+    assert(vec(1, 0, 0):rotate(180, vec(0, 1, 0)) == vec(-1, 0, 0))
+end)
+
 -- Errors --------------------------------------------------------------------
 
 test("mismatched or missing operands say what went wrong", function()
@@ -164,6 +183,15 @@ test("the host's vec makes vectors and rejects bad calls with usage", function()
     assert(not ok)
     eq(err, "vec: y is missing")
     assert(Host.command_usage(err), "vec shows no usage")
+end)
+
+test("the host's sin and cos take degrees and check their argument", function()
+    local env = host().env()
+    eq({ env.sin(30), env.cos(180) }, { 0.5, -1 })
+    local ok, err = pcall(env.sin)
+    assert(not ok)
+    eq(err, "sin: degrees is missing")
+    assert(Host.command_usage(err), "sin shows no usage")
 end)
 
 test("line draws between two points, pen up or down, and the turtle stays put", function()

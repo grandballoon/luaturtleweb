@@ -26,7 +26,8 @@
 --
 -- Pure Lua with no platform code, so it runs under plain `lua` for tests.
 
-local args = require("turtle.args")
+local args    = require("turtle.args")
+local degrees = require("turtle.degrees")
 
 local M = {}
 
@@ -212,8 +213,7 @@ function methods.rotate(v, angle, toward)
         check_vector("rotate", toward)
         check_same_size("rotate", v, toward)
     end
-    local a = math.rad(angle)
-    return math.cos(a) * v + math.sin(a) * toward
+    return degrees.cos(angle) * v + degrees.sin(angle) * toward
 end
 
 return M

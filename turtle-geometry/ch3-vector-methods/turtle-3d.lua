@@ -4,10 +4,7 @@
 -- using the other as Perp. FORWARD projects the new position onto the
 -- display with perspective, seen by an eye at e looking along ez, with ey
 -- up and ex to the right. line() is the book's DRAWLINE.
-
--- The book's COS and SIN take degrees; Lua's take radians.
-local function cos(angle) return math.cos(math.rad(angle)) end
-local function sin(angle) return math.sin(math.rad(angle)) end
+-- cos and sin take degrees, like the book's COS and SIN.
 
 -- 3.4.1. (Built in as vector:rotate(angle, perpvector).)
 local function rotate(vector, perpvector, angle)

@@ -4,10 +4,7 @@
 --   Rotate(v, A) = (cos A) v + (sin A) Perp(v).
 -- The real turtle only serves as the graphics system: line() is the book's
 -- DRAWLINE.
-
--- The book's COS and SIN take degrees; Lua's take radians.
-local function cos(angle) return math.cos(math.rad(angle)) end
-local function sin(angle) return math.sin(math.rad(angle)) end
+-- cos and sin take degrees, like the book's COS and SIN.
 
 -- Subprocedures used in computing rotations (3.2.2). Vectors add and scale
 -- with + and *, the book's ADD and MULTIPLY. (vec also has these built in,
@@ -52,7 +49,8 @@ local function pendown() pen_is_down = true end
 local atan2 = math.atan2 or math.atan
 local function xcor() return P.x end
 local function ycor() return P.y end
-local function heading() return math.deg(atan2(H.y, H.x)) % 360 end
+-- (+ 360 first, so a rounding error just below 0 reads 0, not 360.)
+local function heading() return (math.deg(atan2(H.y, H.x)) + 360) % 360 end
 
 -- A POLY drawn by the vector turtle: a five-pointed star, centered by
 -- starting from a vertex 131 steps from the middle.

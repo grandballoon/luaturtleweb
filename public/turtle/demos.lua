@@ -120,4 +120,8 @@ return {
     ["v:perp()"]          = 'local v = vec(120, 40)\nline({0, 0}, v)\npencolor("crimson")\nline({0, 0}, v:perp())\nprint(v:perp())',
     ["v:rotate(angle)"]   = 'local v = vec(120, 0)\nfor _ = 1, 6 do\n    line({0, 0}, v)\n    v = v:rotate(30)\nend',
     ["v:rotate(angle, toward)"] = 'local H, U = vec(1, 0, 0), vec(0, 0, 1)\nprint(H:rotate(90, U))\nprint(H:rotate(45, U))',
+
+    -- Trigonometry
+    ["sin(degrees)"]      = 'teleport(-90, 0)\nfor angle = 0, 360, 10 do\n    setpos(angle / 2 - 90, 80 * sin(angle))\nend\nprint(sin(30), sin(90), sin(180))',
+    ["cos(degrees)"]      = 'teleport(-90, 80)\nfor angle = 0, 360, 10 do\n    setpos(angle / 2 - 90, 80 * cos(angle))\nend\nprint(cos(0), cos(60), cos(90))',
 }
