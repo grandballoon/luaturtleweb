@@ -55,6 +55,9 @@ function _bridge_get_visible_segments() return host.visible_segments() end
 function _bridge_get_turtle_states()    return host.turtle_states() end
 function _bridge_get_bgcolor()          return host.bgcolor() end
 
+-- How many entries the segment log holds, for the performance tooling.
+function _bridge_get_log_length() return #host.screen().segments end
+
 -- So worker.js can decide whether to post the final frame.
 function _bridge_get_tracer_n() return host.tracer_n() end
 

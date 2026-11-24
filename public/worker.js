@@ -28,6 +28,8 @@
 //   {type: "listening", runId}             — the program's code has run and it waits
 //                                            for input, until Stop
 //   {type: "print", runId, lines}          — buffered print() output
+//   {type: "perf", runId, frames, totals}  — a perf run's measurements (perf-worker.js),
+//                                            just before its "done" or "error"
 //   {type: "done", runId}                  — user code finished or was stopped
 //   {type: "error", runId, message, line, usage}
 //                                          — user code threw; line is the 1-based
@@ -53,7 +55,11 @@
 // the program one event at a time through _bridge_input.
 //
 // Messages received FROM main thread:
-//   {type: "run", runId, code, sab, inputSab, canvasWidth, canvasHeight}
+//   {type: "run", runId, code, sab, inputSab, canvasWidth, canvasHeight, perf, pacing}
+//                                         — perf (default false) records per-frame
+//                                           timings and replies with "perf";
+//                                           pacing (default true) false skips the
+//                                           speed-based sleep (benchmarks only)
 //   {type: "record", id, code, canvasWidth, canvasHeight}
 //                                         — run code without pacing or blocking,
 //                                           collecting its frames instead of
@@ -61,7 +67,7 @@
 //                                           plays them back)
 //   {type: "stop"}                        — redundant (sab[1] is the primary stop mechanism)
 
-importScripts('./wasmoon.js');
+importScripts('./wasmoon.js', './perf-worker.js');
 
 let lua        = null;
 let sabI32     = null;   // Int32Array view of the SharedArrayBuffer
@@ -72,6 +78,8 @@ let input      = null;   // the run's input queue (input-queue.js)
 let queue      = null;   // input-queue.js, once loaded
 let uiVersion  = -1;     // the program's UI as last sent (host.ui_version())
 let listening  = false;  // this run has said it waits for input
+let perf       = null;   // this run's PerfRecorder (perf-worker.js), if it asked for one
+let pacing     = true;   // whether this run sleeps between frames
 
 // A demo that is still drawing after this many frames is cut off there.
 const MAX_RECORDED_FRAMES = 5000;
@@ -223,16 +231,22 @@ function postFrameAndWait(delayMs) {
     if (recording) return recordFrame(delayMs);
     if (!sabI32) return;
 
+    perf?.enter('take');
     const frame = snapshot();
+    perf?.describe(frame.segments, true, delayMs);
+    perf?.enter('post');
     flushPrints();
     flushUI();
     postMessage({ type: 'frame', ...frame });
 
+    perf?.enter('ack');
     Atomics.wait(sabI32, 0, 0);
     Atomics.store(sabI32, 0, 0);
 
     // Delay AFTER the ack so the frame is already visible
-    sleepMs(delayMs || 0);
+    perf?.enter('sleep');
+    if (pacing) sleepMs(delayMs || 0);
+    perf?.endFrame();
 
     stopIfAsked();
     programWaited();
@@ -374,16 +388,26 @@ async function execute() {
     if (lua.global.get('_bridge_get_tracer_n')() !== 0) postFrameAndWait();
 }
 
+// Sends a perf run's measurements, once, before its last message.
+function flushPerf() {
+    if (!perf) return;
+    const { frames, totals, transfer } = perf.finish(lua.global.get('_bridge_get_log_length')());
+    perf = null;
+    postMessage({ type: 'perf', runId, frames, totals }, transfer);
+}
+
 async function runCode() {
     try {
         resetVM();
         await execute();
         flushPrints();
+        flushPerf();
         postMessage({ type: 'done', runId });
 
     } catch (err) {
         const raw = err.message || String(err);
         flushPrints();
+        flushPerf();
 
         if (raw.includes('__STOPPED__')) {
             postMessage({ type: 'done', runId });  // clean stop, not an error
@@ -443,6 +467,8 @@ self.onmessage = async (e) => {
         Atomics.store(sabI32, 0, 0);
         Atomics.store(sabI32, 1, 0);
         queue.drainEvents(input);   // meant for the run this one replaces
+        pacing = msg.pacing !== false;
+        perf   = msg.perf ? new PerfRecorder() : null;
         loadCode(msg);
         await runCode();
 

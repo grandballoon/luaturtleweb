@@ -1,0 +1,41 @@
+[
+  {
+    "id": "square", "file": "programs/square.lua", "title": "Square", "tags": ["append-only"]
+  },
+  {
+    "id": "flower36", "file": "programs/flower36.lua", "title": "36 circles", "tags": ["append-only"]
+  },
+  {
+    "id": "flower36-fast", "file": "programs/flower36-fast.lua", "title": "36 circles at speed 10", "tags": ["append-only"]
+  },
+  {
+    "id": "spiral200", "file": "programs/spiral200.lua", "title": "200-step spiral", "tags": ["append-only"]
+  },
+  {
+    "id": "instant20k", "file": "programs/instant20k.lua", "title": "20,000 segments at once", "tags": ["append-only"]
+  },
+  {
+    "id": "filled-star", "file": "programs/filled-star.lua", "title": "Fill drawn after strokes", "tags": ["append-only"]
+  },
+  {
+    "id": "stamps", "file": "programs/stamps.lua", "title": "Stamps and clearstamps", "tags": ["resets"]
+  },
+  {
+    "id": "undo-heavy", "file": "programs/undo-heavy.lua", "title": "Draw then undo", "tags": ["resets"]
+  },
+  {
+    "id": "clear-loop", "file": "programs/clear-loop.lua", "title": "Clear and update each step", "tags": ["resets"]
+  },
+  {
+    "id": "multi-turtle", "file": "programs/multi-turtle.lua", "title": "Three turtles interleaved", "tags": ["append-only"]
+  },
+  {
+    "id": "text-labels", "file": "programs/text-labels.lua", "title": "Text in a loop", "tags": ["append-only"]
+  },
+  {
+    "id": "print-heavy", "file": "programs/print-heavy.lua", "title": "Print every step", "tags": ["append-only"]
+  },
+  {
+    "id": "graph-plot", "file": "programs/graph-plot.lua", "title": "Projected graph coordinates", "tags": ["projected"]
+  }
+]

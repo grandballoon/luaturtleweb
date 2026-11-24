@@ -685,6 +685,27 @@ The server takes comments only from its own pages: a POST's `Origin` must be its
 
 `test/feedback_test.mjs` covers the entry and the capture, and `test/dev_server_test.mjs` the server's decisions, including that its isolation headers match `public/_headers`.
 
+## Performance tooling (`bench/`, `public/bench/`, `public/perf-worker.js`)
+
+`node bench/harness.mjs` runs a corpus of Lua programs through the real `public/worker.js` in a Node worker thread, and reports what each run cost.
+Regressions are gated on counts, which are the same on every machine: frames, resets, segments logged and sent, bytes posted, and amplification (segments sent ÷ segments logged).
+Timings are recorded and can warn, but never fail.
+`--check` compares a run with the committed `bench/baseline.json`, and `--update-baseline` rewrites it, so a change that alters counts on purpose shows its effect in the diff.
+[spec-perf-tooling.md](spec-perf-tooling.md) has the full design; the harness is its first phase, and the main-thread instrumentation, HUD, bench mode and CI are still to come.
+
+The `run` message takes two optional fields.
+`perf` makes the worker record each frame's phases (`lua`, `take`, `post`, `ack`, `sleep`) and send them in a `perf` message before `done` or `error`.
+`pacing: false` skips the speed-based sleep, leaving frames and segments unchanged.
+The site's own runs set neither, so all they pay for the instrumentation is a null check at each call site and the load of `perf-worker.js`.
+
+| File | Role |
+| --- | --- |
+| `public/bench/` | The corpus: one Lua file per program, and `index.json` with their tags and gates. |
+| `public/perf-worker.js` | The worker's per-frame measurements. |
+| `bench/worker-shim.mjs` | The browser globals `worker.js` needs under Node; the harness's only fakes. |
+| `bench/report.mjs` | The pure core: statistics, run reports, and the baseline gates (`test/bench_test.mjs`). |
+| `bench/harness.mjs` | The shell: runs the corpus, acks frames, reads and writes files. |
+
 ## Deployment
 
 Static files served by a Cloudflare Worker (`wrangler.jsonc`, assets = `./public`). Everything

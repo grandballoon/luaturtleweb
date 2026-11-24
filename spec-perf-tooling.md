@@ -123,6 +123,8 @@ Initial programs, each chosen to exercise one thing:
 | `print-heavy` | `print` every step; the print path alongside frames |
 
 `maxAmplification` is 1.0 for programs tagged `append-only` and omitted for the others, which are gated on their exact counts only.
+The field is added when the incremental-frames fix lands: the current code sends every segment on every frame, so a limit of 1.0 would fail the baseline that records it.
+The corpus also has `graph-plot`, added after this spec, because graph views project their segments and incremental frames must keep them correct.
 
 ### 2. Worker instrumentation: `public/perf-worker.js`
 
@@ -235,7 +237,8 @@ These shims are the harness's only fakes.
 If loading `glue.wasm` through a `file:` URL fails, the shim for `fetch` serves it too.
 
 **What the harness does as the main thread.**
-It sends `run` with `perf: true` and `pacing: false`, acknowledges each frame immediately, and measures each frame message with `v8.serialize(msg).byteLength` as a stable stand-in for structured-clone size.
+It sends `run` with `perf: true` and `pacing: false`, acknowledges each frame immediately, and measures each frame message by its UTF-8 JSON length as a stable stand-in for structured-clone size.
+(`v8.serialize` is not stable: its size for a number depends on how the engine currently represents it, so identical runs differ.)
 Each program runs once for counts, then five times for timings; the harness reports the median of the timing runs.
 
 **Commands:**
