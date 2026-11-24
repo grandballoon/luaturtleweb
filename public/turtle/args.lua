@@ -201,6 +201,12 @@ end
 
 -- A point: x, y as two numbers, or one table {x, y}.
 function Cursor:point()
+    local v, i = self.values, self.i
+    -- Two numbers: the common case, accepted without the per-argument steps.
+    if i + 1 <= self.n and is_finite(v[i]) and is_finite(v[i + 1]) then
+        self.min, self.max, self.i = self.min + 2, self.max + 2, i + 2
+        return
+    end
     if type(self:_peek()) == "table" then
         local p = self:_peek()
         if not (is_finite(p[1]) and is_finite(p[2])) then
@@ -277,10 +283,15 @@ end
 -- (nil means the command takes no arguments). Returns nothing; raises on
 -- the first problem found.
 function args.check(command, check, ...)
+    local n = select("#", ...)
+    -- No check and no arguments can't fail; skipping the cursor keeps
+    -- queries like t:heading() cheap enough to call thousands of times a
+    -- frame.
+    if n == 0 and not check then return end
     local cursor = setmetatable({
         command = command,
         values  = { ... },
-        n       = select("#", ...),
+        n       = n,
         i       = 1,
         min     = 0,
         max     = 0,

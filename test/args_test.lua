@@ -148,6 +148,21 @@ test("points are x, y or a table {x, y}", function()
     expect_error('towards("up")', 'towards: x must be a number, got "up"')
 end)
 
+-- Two numbers take a shortcut past the per-argument checks (Cursor:point),
+-- and a no-argument call skips the cursor (args.check); near misses must
+-- still be reported as fully as before.
+test("points and no-argument queries: near misses still explain themselves", function()
+    expect_error("towards(1)", "towards: y is missing")
+    expect_error("towards(1, 0/0)", "towards: y must be a finite number, got nan")
+    expect_error("towards(1/0, 2)", "towards: x must be a finite number, got inf")
+    expect_error("towards(nil, 2)", "towards: x must be a number, got nil")
+    expect_error("towards(1, nil)", "towards: y must be a number, got nil")
+    expect_error("towards(1, 2, 3)", "towards takes 2 arguments, but got 3")
+    expect_error("distance()", "distance: x is missing")
+    expect_error("heading(1)", "heading takes no arguments, but got 1")
+    expect_error("position(nil)", "position takes no arguments, but got 1")
+end)
+
 ----------------------------------------------------------------
 -- Colors
 ----------------------------------------------------------------
