@@ -731,3 +731,11 @@ Google Fonts is the only third-party origin the pages load from, and losing it o
 Cloudflare serves `library.html` at `/library` and `compsci.html` at `/compsci`, without their extensions.
 The library's previews are committed media files, made ahead of time by a dev tool (see [The library](#the-library-library)), so deploying still needs no build step.
 `package.json` lists only dev tools (Playwright, for that tool, and Wrangler) and is never part of the site.
+
+## Open: writing, drawing, and building visualizations
+
+We need to refine the approach between writing, drawing (in Inkwise), and building visualizations across Lua Turtle (`luaturtleweb`), Inkwise (`inkwise`), and Triangle Lab (`triangle-lab`).
+The approach is not decided yet, so this note records the open question rather than a design.
+The same note is in all three projects, so a decision made in one should be carried to the other two.
+
+_Noted 2026-11-21._
