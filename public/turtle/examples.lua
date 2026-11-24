@@ -32,6 +32,7 @@ return {
 
     -- Shapes and fill
     circle     = { "circle(50)", "circle(50, 180)", "circle(50, 360, 6)" },
+    line       = { "line(0, 0, 100, 50)", "line({0, 0}, {100, 50})", "line(vec(0, 0), vec(100, 50))" },
     begin_fill = { "begin_fill()" },
     end_fill   = { "end_fill()" },
     filling    = { "if filling() then end_fill() end" },
@@ -112,4 +113,7 @@ return {
     isvisible  = { "if isvisible() then hideturtle() end" },
     distance   = { "local d = distance(100, 50)", "local d = distance({100, 50})" },
     towards    = { "local angle = towards(100, 50)", "setheading(towards(0, 0))" },
+
+    -- Vectors
+    vec        = { "local v = vec(3, 4)", "local v = vec(1, 2, 3)", "setpos(vec(100, 0) + vec(0, 50))" },
 }

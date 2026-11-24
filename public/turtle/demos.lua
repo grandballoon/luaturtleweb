@@ -38,6 +38,8 @@ return {
     -- Shapes
     ["circle(radius)"]         = "circle(50)",
     ["circle(radius, extent)"] = "circle(50, 180)",
+    ["line(x1, y1, x2, y2)"] = 'line(-80, -40, 80, 40)\nline(-80, 40, 80, -40)\nforward(50)',
+    ["line(p, q)"]        = 'local p, q = vec(-80, 0), vec(80, 60)\nline(p, q)\nline({-80, -40}, q)',
 
     -- Fill
     ["begin_fill()"]       = 'fillcolor("gold")\nbegin_fill()\nfor i = 1, 3 do\n    forward(80)\n    left(120)\nend\nend_fill()',
@@ -106,4 +108,16 @@ return {
     ["isvisible()"]        = "print(isvisible())\nhideturtle()\nprint(isvisible())",
     ["distance(x, y)"]     = "forward(60)\nprint(distance(0, 0))",
     ["towards(x, y)"]      = "local angle = towards(60, 60)\nprint(angle)\nsetheading(angle)\nforward(80)",
+
+    -- Vectors
+    ["vec(x, y)"]         = 'local v = vec(120, 60)\nline({0, 0}, v)\nprint(v)',
+    ["vec(x, y, z)"]      = 'local v = vec(1, 2, 3)\nprint(v, #v)',
+    ["v + w, v - w, k * v, v / k"] = 'local v, w = vec(100, 0), vec(0, 60)\npencolor("royalblue")\nline({0, 0}, v)\nline(v, v + w)\npencolor("crimson")\nline({0, 0}, v + w)\nprint(v + w, 2 * v, v / 4, -w)',
+    ["v.x, v.y, v.z"]     = 'local v = vec(3, 4, 5)\nprint(v.x, v.y, v.z)\nprint(v[1], v[2], v[3])',
+    ["v:dot(w)"]          = 'print(vec(1, 2):dot(vec(3, 4)))\nprint(vec(1, 0):dot(vec(0, 1)))',
+    ["v:length()"]        = 'local v = vec(90, 120)\nline({0, 0}, v)\nprint(v:length())',
+    ["v:unit()"]          = 'local v = vec(90, 120)\nline({0, 0}, v)\npensize(4)\npencolor("crimson")\nline({0, 0}, 50 * v:unit())\nprint(v:unit())',
+    ["v:perp()"]          = 'local v = vec(120, 40)\nline({0, 0}, v)\npencolor("crimson")\nline({0, 0}, v:perp())\nprint(v:perp())',
+    ["v:rotate(angle)"]   = 'local v = vec(120, 0)\nfor _ = 1, 6 do\n    line({0, 0}, v)\n    v = v:rotate(30)\nend',
+    ["v:rotate(angle, toward)"] = 'local H, U = vec(1, 0, 0), vec(0, 0, 1)\nprint(H:rotate(90, U))\nprint(H:rotate(45, U))',
 }

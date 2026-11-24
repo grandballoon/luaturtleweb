@@ -190,6 +190,8 @@
                 <ul class="api-rows">
                   <li><code>circle(radius)</code><span class="api-about">Draw a full circle</span></li>
                   <li><code>circle(radius, extent)</code><span class="api-about">Arc: extent in degrees</span></li>
+                  <li><code>line(x1, y1, x2, y2)</code><span class="api-about">Draw a line between two points; the turtle stays put</span></li>
+                  <li><code>line(p, q)</code><span class="api-about">Points as tables or vectors: line({0, 0}, vec(100, 50))</span></li>
                 </ul>
               </section>
               <section class="api-section">
@@ -279,6 +281,21 @@
                   <li><code>isvisible()</code><span class="api-about">Returns true if turtle is visible</span></li>
                   <li><code>distance(x, y)</code><span class="api-about">Returns distance to point</span></li>
                   <li><code>towards(x, y)</code><span class="api-about">Returns angle towards point</span></li>
+                </ul>
+              </section>
+              <section class="api-section">
+                <h2>Vectors</h2>
+                <ul class="api-rows">
+                  <li><code>vec(x, y)</code><span class="api-about">A vector: an arrow you can add, scale and turn</span></li>
+                  <li><code>vec(x, y, z)</code><span class="api-about">A vector in three dimensions</span></li>
+                  <li><code>v + w, v - w, k * v, v / k</code><span class="api-about">Add and scale vectors; -v points the other way</span></li>
+                  <li><code>v.x, v.y, v.z</code><span class="api-about">A vector's components; v[1], v[2] and v[3] too</span></li>
+                  <li><code>v:dot(w)</code><span class="api-about">Dot product: v.x * w.x + v.y * w.y + ...</span></li>
+                  <li><code>v:length()</code><span class="api-about">How long the vector is</span></li>
+                  <li><code>v:unit()</code><span class="api-about">Same direction, length 1</span></li>
+                  <li><code>v:perp()</code><span class="api-about">Turned 90 degrees counterclockwise (2D)</span></li>
+                  <li><code>v:rotate(angle)</code><span class="api-about">Turned counterclockwise by angle degrees (2D)</span></li>
+                  <li><code>v:rotate(angle, toward)</code><span class="api-about">Turned toward a perpendicular vector, in any dimension: cos(angle) v + sin(angle) toward</span></li>
                 </ul>
               </section>
               <p id="api-empty" hidden>No commands match <q id="api-empty-query"></q></p>

@@ -45,6 +45,7 @@ local Random   = require("turtle.random")
 local Plane    = require("turtle.plane")
 local UI       = require("turtle.ui")
 local colors   = require("turtle.colors")
+local Vector   = require("turtle.vector")
 
 local Host = {}
 
@@ -639,6 +640,13 @@ function Host.new(opts)
         end_fill   = { run = undoable("end_fill", true) },
         filling    = { run = function(c) return c:is_filling() end },
 
+        line       = {
+            check = function(a)
+                a:point()
+                a:point()
+            end,
+            run = undoable("line", true),
+        },
         dot        = {
             check = function(a)
                 a:opt("size", NUMBER)
@@ -697,6 +705,17 @@ function Host.new(opts)
 
     -- Commands that act on the screen as a whole: globals only.
     local SCREEN_COMMANDS = {
+        -- A value, not a drawing: a vector with arithmetic (see vector.lua).
+        vec = {
+            check = function(a)
+                a:req("x", NUMBER)
+                a:req("y", NUMBER)
+                a:opt("z", NUMBER)
+                a:opt("w", NUMBER)
+            end,
+            run = Vector.vec,
+        },
+
         bgcolor = {
             check = color,
             run = function(r, g, b, a)
