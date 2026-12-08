@@ -10,7 +10,7 @@ Main thread (app.js)                         Web Worker (worker.js)
 ┌──────────────────────────┐   postMessage   ┌───────────────────────────────┐
 │ CodeMirror editor        │ ──── run ─────► │ Wasmoon (Lua 5.4 in WASM)     │
 │ Renderer (renderer.js)   │ ◄─── frame ──── │  turtle_web.lua → host.lua    │
-│ Canvas2D + commit canvas │                 │   ├─ core.lua  (state machine)│
+│ Canvas2D + ink layers    │                 │   ├─ core.lua  (state machine)│
 │                          │  SharedArray-   │   └─ screen.lua (segment log) │
 │ Atomics.notify ──────────┼──── Buffer ────►│  Atomics.wait (blocks worker) │
 └──────────────────────────┘                 └───────────────────────────────┘
@@ -30,7 +30,7 @@ Layer boundaries, top to bottom:
 | Creative page | `creative.html`, `creative.css`, `creative-page.js`, `creative.js`, `creative/` | `/creative`: creative coding credited to its artists, each work with the math in its picture and its code, its license, the concepts it draws on, and our turtle versions (see [Creative coding](#creative-coding-creative)) |
 | Browsing | `browse.css`, `example-stage.js`, `example-cards.js` | What `/library`, `/compsci` and `/creative` share: their layout, the stage that runs an example with its code beneath, and the example cards with their previews |
 | UI panels | `dock.js`, `terminal.js`, `splitter.js`, `canvas-view.js`, `command-reference.js`, `command-preview.js`, `usage-popup.js`, `command-lookup.js`, `lessons-panel.js` | A collapsible, resizable panel docked under a column; the output panel under the canvas; editor/canvas divider; canvas toolbar + pan/zoom gestures; searchable command reference, docked under the editor; the reference's miniature demo player (its timing and fit in `recording.js`, pure); a command's example calls in a popup; Cmd/Ctrl+click on a command to show them; the Lessons sidebar over the editor |
-| Lessons | `lessons.js`, `floating.js`, `turtle/lessons.lua` | The Lessons sidebar's pages, steps, contents and key moves, and where its floating window sits, as pure functions; the lessons themselves as data, with a runnable, step-by-step program per example |
+| Lessons | `lessons.js`, `floating.js`, `programming-in-lua.js`, `turtle/lessons.lua` | The Lessons sidebar's pages, steps, contents and key moves, and where its floating window sits, as pure functions; the lessons themselves as data, with a runnable, step-by-step program per example |
 | Transcribe | `transcribe.js`, `samples.js`, `transcribe-panel.js` | Typing a sample program in by hand, checked as it is typed: the check, token by token and character by character, as pure functions; the samples (every Lessons and Library program) and searching them; the panel over the canvas column that shows the sample line by line and marks the editor (see [Transcribe](#transcribe)) |
 | Controller | `gamepad-controller.js`, `gamepad-input.js`, `gamepad-layout.js`, `gamepad-bindings.js`, `gamepad-menu.js`, `gamepad-mapping.js`, `command-catalog.js`, `recent-commands.js`, `favorites.js` | Working the app with a game controller: the functions a button can do; reading presses; the controller's buttons and drawing; which function each button is mapped to; the menu of commands; the view that shows and changes the mapping; the reference's commands as data; the recently used list; favorites in categories |
 | Highlighting | `lua-highlight.js` | The turtle-command pattern the editor highlights, and editor-identical highlighting for code shown outside it |
@@ -38,9 +38,11 @@ Layer boundaries, top to bottom:
 | Swipe guard | `styles.css`, `swipe-guard.js` | Keeps a sideways two-finger swipe from going back or forward in the browser's history: `overscroll-behavior-x: none` on the root for Chrome, Edge and Firefox; for Safari, a wheel listener every page installs that cancels a mostly sideways scroll when nothing under the pointer can scroll further that way, the decision as pure functions |
 | Preferences | `storage.js` | `localStorage` wrappers that never throw |
 | Worker bridge | `worker.js` | Wasmoon boot (mounting a fixed list of Lua files, which `test/worker_files_test.mjs` checks covers everything `turtle_web.lua` requires), frame protocol, sandbox run, error mapping |
-| Execution host | `turtle/host.lua`, `turtle/random.lua`, `turtle/plane.lua`, `turtle/ui.lua` | Animation pacing, undo orchestration, tracer, API/globals, sandbox env, handlers and the event loop; one instance per program, shared with the LÖVE desktop app; each program's own seeded `math.random`; the coordinate plane the canvas shows, and graph paper and curves drawn on it; the program's controls and what each input event does, as pure functions |
-| Web adapter | `turtle/turtle_web.lua` | Holds the worker's current host instance and exposes it as the `_bridge_*` globals `worker.js` calls |
+| Execution host | `turtle/host.lua`, `turtle/sandbox.lua`, `turtle/random.lua`, `turtle/plane.lua`, `turtle/ui.lua` | Animation pacing, undo orchestration, tracer, API/globals, sandbox env (its standard library in `sandbox.lua`), handlers and the event loop; one instance per program, shared with the LÖVE desktop app; each program's own seeded `math.random`; the coordinate plane the canvas shows, and graph paper and curves drawn on it; the program's controls and what each input event does, as pure functions |
+| Web adapter | `turtle/turtle_web.lua`, `turtle/frames.lua` | Holds the worker's current host instance and exposes it as the `_bridge_*` globals `worker.js` calls; each frame's segments are only those added since the frame before, or everything on a reset, decided by a pure function (`frames.lua`) |
 | Argument checks | `turtle/args.lua` | Validates every public command's arguments; learner-readable errors |
+| Vectors | `turtle/vector.lua` | What `vec(x, y, ...)` returns: an array of numbers with `+ - * /`, `.x .y .z`, `dot`, `cross`, `length`, `unit`, `perp` and `rotate`, so programs get operators on points without writing their own metatables; a 2D vector is a point table, so every command that takes `{x, y}` takes one |
+| Matrices | `turtle/matrix.lua` | What `mat(i, j, ...)` returns: a linear transformation as the list of where each basis vector lands (its columns, as vectors), with `M * v`, `M * N` (composition), `+ - / ^`, `det`, `inverse`, `transpose`, `trace` and `rank`; the operations of "Essence of Linear Algebra", for the linear algebra thread of the curriculum. `python/turtlemath.py` is the Python twin of `vec`, `mat`, `sin` and `cos` (standard library only, columns from 0, `**` for powers), kept answering alike by `test/turtlemath_test.py` |
 | Usage examples | `turtle/examples.lua` | Hardcoded example calls per command, shown when a call is rejected or a command is Cmd/Ctrl+clicked |
 | Reference demos | `turtle/demos.lua` | A demo program per command-reference entry, played in the reference's detail pane |
 | Command catalog | `turtle/catalog.lua` | The reference's sections and entries as data, with a runnable call per entry; read by the LÖVE desktop app's controller menu and mapping, kept identical to `index.html` by `test/catalog_test.lua` |
@@ -137,10 +139,17 @@ uses shared memory.
 
 ### Renderer structures (`renderer.js`)
 
-- **Commit canvas** — an offscreen canvas holding all committed segments. Each frame redraws
-  it in full from the visible segment list, then composites it over the background/grid and
-  draws live turtle heads on top. Separating "durable ink" from "overlay" keeps turtle heads
-  and the grid from smearing into the drawing, and makes PNG export trivial.
+- **Fill and ink layers** — two offscreen canvases holding the committed segments: fills on
+  one, lines, dots, text and stamps on the other, so strokes always sit on top of fills.
+  A frame normally carries only the segments drawn since the frame before, which are drawn
+  over the layers; a reset frame carries every visible segment, and the layers are redrawn
+  from it (see "Incremental frames" below). The renderer keeps the whole list, so a zoom,
+  pan or resize redraws the layers from it.
+  Compositing paints the background and grid, then the fill and ink layers, then live turtle
+  heads and the program's controls. Live frames composite once per display frame
+  (`requestComposite`); recorded playback composites at once. Separating "durable ink" from
+  "overlay" keeps turtle heads and the grid from smearing into the drawing, and makes PNG
+  export trivial.
 - **Viewport** — `viewScale` + `viewCenterX/Y` in turtle coordinates, with zoom clamped to
   [0.05, 20]. All drawing goes through `screenX/screenY`, which fold in the viewport and the
   turtle→screen transform (`screen_x = w/2 + (tx − cx)·s`, `screen_y = h/2 − (ty − cy)·s`).
@@ -195,10 +204,21 @@ A rule only running can check (too many grid lines, a function that returns a st
 
 ### The sandbox environment (`host.env()`)
 
-User code is loaded with `load(code, "user_code", "t", env)` where `env` is a fresh table
-exposing a whitelisted Lua stdlib subset (`math`, `string`, `table`, `pairs`, `pcall`, …) and
-the full turtle API — but not `require`, `io`, `os`, `debug`, or the module internals. Built
-fresh per Run, so nothing leaks between runs.
+User code is loaded with `load(code, "user_code", "t", env)` where `env` is a fresh table holding the standard library a program needs to learn the language, from `sandbox.lua`, and the full turtle API.
+That library has metatables, coroutines, `load` (text only), the raw functions, `next`, `assert`, `xpcall`, `utf8`, `_G`, and `os.time`, `os.date` and `os.difftime`.
+It leaves out `require`, `io`, `debug`, `string.dump`, the rest of `os`, and `collectgarbage`'s tuning options, none of which a program can use without reaching past itself.
+The program's `os.time()` and `os.date()` read the moment the run began, recorded as `host.time` beside `host.seed`, so a run can still be repeated exactly (`spec-love-port.md`, Determinism).
+Built fresh per Run, so nothing leaks between runs.
+
+The Lua VM outlives each program, so `sandbox.lua` keeps three boundaries:
+
+- `string`, `table`, `math`, `os` and `utf8` are copies, so a program may replace their functions.
+- `getmetatable` shows only metatables the program set (and the env's own); the host's, such as a vector's or a string's, read as `"locked by Lua Turtle"`, and `setmetatable` refuses to replace them.
+- `coroutine` is a layer over the real one.
+  The desktop app runs the whole program in a coroutine and yields it after each frame, so a program's own yields carry a private tag, and `resume` passes any untagged yield (the host's) on up before resuming the program's coroutine again.
+  On the web, Lua 5.4 keeps one instruction hook per coroutine, so `turtle_web.lua` copies the main thread's hook onto each new coroutine (`opts.on_coroutine`) and Stop still reaches code inside one.
+
+`pcall`, `xpcall` and `coroutine.resume` re-raise any error `opts.fatal` names, which `turtle_web.lua` sets to Stop and the infinite-loop guard, so a program can't catch either and keep running.
 
 The env's `math` is a copy whose `random` and `randomseed` belong to the instance (`random.lua`), seeded from `opts.seed` (or the clock) and recorded as `host.seed`.
 Lua's own generator is one per VM and differs between Lua 5.4 and LuaJIT; this one gives each program its own sequence, identical on the web and the desktop for the same seed, so a run can be reproduced exactly.
@@ -218,8 +238,9 @@ The module-level globals, each `Turtle()`'s method table, and the sandbox env ar
 The WebTigerPython pattern. Each animation substep in the worker:
 
 1. Lua calls the JS global `_bridge_post_frame(delayMs)`.
-2. JS pulls the current visible segments, turtle head states, bgcolor, and buffered `print`
-   output from the Lua VM and `postMessage`s a `frame` to the main thread.
+2. JS pulls the segments drawn since the last frame (or, on a reset, every visible segment),
+   turtle head states, bgcolor, and buffered `print` output from the Lua VM and
+   `postMessage`s a `frame` to the main thread.
 3. JS calls `Atomics.wait(sab, 0, 0)` — **the worker (and the user's Lua program) blocks**.
 4. The main thread's `onmessage` renders the frame, then stores 1 into `sab[0]` and notifies.
 5. The worker wakes, resets the ack, sleeps `delayMs` (speed-based pacing, implemented as an
@@ -236,15 +257,46 @@ COOP/COEP headers in `_headers` (SharedArrayBuffer is unavailable without them).
 The projection from the append-only log to "what should be on screen," composed of three
 independently testable filters:
 
-1. **`_segments_after_clears`** — scan the log for each turtle's most recent `clear` marker,
-   then drop that turtle's segments at or before its boundary. One turtle's `clear()` never
-   touches another turtle's ink, even when interleaved.
+1. **`_segments_after_clears`** — drop each turtle's segments at or before its most recent
+   `clear` marker. One turtle's `clear()` never touches another turtle's ink, even when
+   interleaved. A clear hides what came before it for good (it empties that turtle's undo
+   history), so `_append` keeps each turtle's latest clear and the first entry no clear has
+   hidden, and the filter scans from there: a game loop that clears and redraws every frame
+   pays for what it shows, not for everything it has ever drawn.
 2. **`_filter_cleared_stamps`** — drop `stamp` segments whose `id` is in the cleared-stamps set.
 3. **`_filter_undo_hidden`** — union every turtle's `_hidden_indices` and drop segments whose
    `_log_index` is in it.
 
-The renderer then makes one more ordering pass: all `fill` polygons are painted first, then
-lines/dots/text/stamps, so strokes always sit on top of fills.
+The renderer then keeps fills on a layer behind lines/dots/text/stamps, so strokes always
+sit on top of fills.
+
+### Incremental frames (`turtle/frames.lua`)
+
+Sending the whole visible list every frame makes a run's cost grow with the square of what
+it draws, and reading segments out of Lua dominated it.
+So a frame carries only what changed: `Frames.take(prev, screen, plane)` is a pure function
+from the state the last frame saw to `reset`, the frame's segments, and the next state.
+`turtle_web.lua` keeps that state per host and projects the segments through the plane
+(`_bridge_take_frame`).
+
+The log only grows, so while nothing changes what the three filters hide among entries
+already sent, a frame is the new entries that pass them, and the renderer appends it.
+Anything else is a reset, which carries the whole visible list:
+the first frame; a different log or plane table (`setworldcoordinates` and `graph` replace
+the plane, which reprojects everything); a different cleared-stamp set or a different size
+of it (undo restores a copy; `clearstamp` adds to it); a turtle's hidden-index set replaced
+or resized (`clear`, `reset` and undo), or a new turtle starting with a non-empty one; and a
+new `clear` entry.
+The rules overlap (every undo also restores the cleared-stamp set), which is fine: a reset
+is always correct, only slower.
+`test/frames_test.lua` checks, after every frame of scripted and fuzzed programs, that a
+renderer applying the frames holds exactly `host.visible_segments()`, and that append-only
+programs send each segment once after a single reset.
+
+Frames apply in order, each once.
+Recorded playback that seeks (the command reference's loop, the library's video recorder)
+uses `recording.js`'s `framesToShow`, which replays from the last reset on the way, going
+back to the start when it seeks backwards.
 
 ### Undo (snapshot + index marking)
 
@@ -285,7 +337,8 @@ finishes, `worker.js` posts a final frame **unless** `tracer(0)` is active — u
 Before running user code, the worker installs a `debug.sethook` count hook (every 1000 VM
 instructions) that errors out past 50M instructions without a frame — turning infinite loops into a
 catchable error instead of a dead worker.
-The count restarts at every frame and every input the event loop receives, so a program that keeps drawing or answering clicks runs as long as the learner lets it, while a loop that never draws is still stopped. Stop works even mid-`Atomics.wait` because the main
+The count restarts at every frame and every input the event loop receives, so a program that keeps drawing or answering clicks runs as long as the learner lets it, while a loop that never draws is still stopped.
+Drawing under `tracer(0)` posts no frames, so when the count reaches the limit the hook also checks whether the segment log has grown since it last did, and if so starts the count over: a batch of 50,000 strokes before one `update()` is drawing, not a runaway loop. Stop works even mid-`Atomics.wait` because the main
 thread both sets the stop flag and notifies the futex, waking the worker into its flag check.
 The same hook also polls the stop flag every 10,000 instructions, so Stop interrupts code that never posts a frame.
 
@@ -390,12 +443,12 @@ The pieces, each with one job:
 - **`index.html` holds the entries.** Each is `<li><code>signature</code><span class="api-about">description</span></li>`; the description is hidden in the list and read by the search and the detail pane.
 - **`demos.lua` holds the demos.** Pure data, keyed by the entry's signature exactly as the list shows it.
   `test/demos_test.lua` checks that the keys and the list match both ways, and that every demo runs.
-- **`worker.js` records a program.** A `record` message runs code through the same `execute()` path as a run, but `_bridge_post_frame` appends a snapshot to a list instead of posting it and blocking: `{segments, turtles, bgcolor, prints, work, delay}`, where `work` is the time spent computing since the previous frame and `delay` is the speed-based pause after it.
+- **`worker.js` records a program.** A `record` message runs code through the same `execute()` path as a run, but `_bridge_post_frame` appends the frame to a list instead of posting it and blocking: `{reset, segments, turtles, bgcolor, prints, work, delay}`, with segments as a live frame has them, where `work` is the time spent computing since the previous frame and `delay` is the speed-based pause after it.
   The list starts with the blank canvas and is posted back whole as `recording`.
   The `ready` message carries the demos, as it carries the usage catalog.
 - **`command-preview.js` plays a recording.** It owns a second `worker.js` instance, so recording never waits behind (or disturbs) the learner's own run, and a second `Renderer` on the miniature canvas.
   The worker starts with the first demo shown, so with demos off no second Lua VM loads.
-  Playback spaces frames as a live run would (`work`, then the frame, then `delay` plus a small round-trip allowance), rendering at most one frame per display refresh, and reveals `print()` output under the canvas as the frames that printed it go up.
+  Playback spaces frames as a live run would (`work`, then the frame, then `delay` plus a small round-trip allowance), rendering at most one frame per display refresh (applying every frame up to it, through `framesToShow`), and reveals `print()` output under the canvas as the frames that printed it go up.
   The view is centered on the drawing's bounds and scaled down (never up) to fit; a recording is cached per program and canvas size.
   Demos run at the real canvas's size, so `screen_width()` reports what a run would.
 
@@ -478,7 +531,9 @@ The page's link names a group (`/creative#patterns`) or a work (`/creative#subst
 
 ### Lessons sidebar
 
-The Lessons button (⌘⇧L, Ctrl+Shift+L elsewhere) pops a sidebar up over the editor column that teaches the Linear Equations and Quadratic Equations chapters of Triangle Lab, after chapters 3 and 6 of The Art of Problem Solving, Volume 1.
+The Lessons button (⌘⇧L, Ctrl+Shift+L elsewhere) pops a sidebar up over the editor column with two sections.
+First comes Programming in Lua: one short program per idea of the language, chapter by chapter after the book's 4th edition.
+Then, where the `math-lessons` flag is on (it is off), the Linear Equations and Quadratic Equations chapters of Triangle Lab, after chapters 3 and 6 of The Art of Problem Solving, Volume 1.
 Each page is one example: what it is about, its program step by step (each step a chunk of the program with its line numbers, and what that chunk does), and then the whole program, which the learner can run on the canvas, open in the editor, or copy.
 The sidebar is docked over the editor column, or detached into a window that floats over the page, so a learner can read it beside the editor while typing a program in by hand.
 The floating window is dragged by its header and resized from any of its edges or corners, so it can be widened leftward to show long lines of code even when it sits against the right of the window.
@@ -492,6 +547,10 @@ The pieces, each with one job:
   The explanation sits right above the code it explains, so the two are edited together.
   A step marked `--::` shows folded; no lesson uses that now.
   `test/lessons_test.lua` checks the shape, that every lesson has at least two metaphors and two applications, each named and saying something, that a plane example's first step starts with `graph(`, that each step's chunk is found at its line and that the steps cover the whole program, and runs every program on the host at two canvas sizes, checking that it draws inside the canvas.
+- **`public/programming-in-lua/` holds the book's programs.** Each is a plain `.lua` file whose opening comment says what it shows, its first line naming the chapter.
+  `catalog.json` orders the chapters and their programs, and gives each chapter a summary and each program a title.
+  `programming-in-lua.js` turns the catalog and the files into one chapter in the shape of `turtle/lessons.lua`'s (the book's chapters as its lessons, each program an example with no steps), so the sidebar and Transcribe take it like the rest; `app.js` fetches the files and puts the book first.
+  `test/programming_in_lua_test.mjs` checks that the catalog and the files agree and covers the module, and `test/programming_in_lua_test.lua` runs every program on the host at two canvas sizes.
 - **`worker.js` carries them.** `turtle_web.lua`'s `_bridge_get_lessons` loads the data, and the `ready` message sends it once, as it does the demos; the host itself never loads it.
 - **`lessons.js` decides.** Pure functions turn the chapters into a flat list of pages and say which page a move or key leads to, where a page sits in its lesson, what a lesson's first page opens with, what the contents list, and which parts of a paragraph are `code`.
   `test/lessons_test.mjs` covers it.
@@ -502,6 +561,7 @@ The pieces, each with one job:
   Esc closes it from inside, like the reference.
 - **`app.js` runs the programs.** A page's Run starts a normal run with the page's code, without touching the editor; its errors go to the terminal with the lesson program's line, and never mark an editor line.
   Open in editor replaces the editor's text with `setValue`, which the editor's undo reverses; when docked, the sidebar also closes so the code is in view.
+  Type it in, where Transcribe is on, opens the Transcribe panel on the page's program, to be typed into an empty editor and checked as it goes.
 
 Docked, the sidebar covers only the editor column, so the drawing is always in view while the learner reads about it.
 Detached, it is `position: fixed` and stays where it was left, above the canvas's own overlays.
@@ -597,7 +657,8 @@ Both run with the Node version in `.nvmrc`: `node --test test/*.mjs`.
 
 A feature can be switched off with one flag, without touching its code.
 `public/flags.json` names each flag and says whether it is on: `true`, `false`, or `"staging"`, which is on everywhere but the production site, so in staging and the dev server.
-Today they are `share`, `export`, `lessons` and `transcribe`; the last two are `"staging"`.
+Today they are `share`, `export`, `lessons`, `math-lessons` and `transcribe`; `lessons` and `transcribe` are `"staging"`.
+`math-lessons` chooses content rather than showing a control: it adds the math curriculum (`turtle/lessons.lua`) to the Lessons and Transcribe panels after the Programming in Lua section, and is off, so the book is all they offer (`?flags=math-lessons` brings it back in one tab).
 Production and staging serve the same `public/`, so the page tells them apart by its hostname: `flags.js`'s `PRODUCTION_HOSTS`, which `test/flags_test.mjs` keeps equal to the production routes in `wrangler.jsonc`.
 
 - **`flags.js` decides.** Pure functions read the file, apply a tab's `?flags=` overrides, and make the edits the CLI asks for.
@@ -611,14 +672,14 @@ Production and staging serve the same `public/`, so the page tells them apart by
 
 The site is static, so a change goes live on the next deploy, and in the dev server on the next page load.
 `?flags=-share,lessons` turns flags off (or, without the `-`, on) in one tab only, for trying a change before committing it; it ignores names the file does not have, and never turns a `"staging"` flag on in production.
-Adding a flag means adding it to `flags.json`, marking the feature's elements in `index.html` with `data-feature`, and guarding its wiring in `app.js` with `feature()`; `test/flags_test.mjs` checks the three agree.
+Adding a flag means adding it to `flags.json`, marking the feature's elements in `index.html` with `data-feature`, and guarding its wiring in `app.js` with `feature()`; `test/flags_test.mjs` checks the three agree, and names the content flags, which have no elements.
 
 ### Zoom about a point (`zoomAt`)
 
 Standard anchor-preserving zoom: convert the cursor's screen position to turtle coordinates
 with the old scale, apply the clamped new scale, then re-solve for the view center that puts
 that turtle point back under the cursor. Since segments are stored in turtle space and the
-commit canvas is redrawn from the log every frame, zoom/pan/resize are all "free" — no
+renderer keeps every visible segment, zoom/pan/resize redraw the layers from them — no
 raster resampling, just a full vector replay.
 
 ---
@@ -641,7 +702,7 @@ raster resampling, just a full vector replay.
   the snapshot/commit protocol, so individual command implementations stay oblivious to undo.
 - **Bridge functions as the FFI seam.** Two JS→Lua entry points for waiting
   (`_bridge_post_frame`, `_bridge_wait_input`), one for input (`_bridge_input`), and a handful of Lua→JS pull accessors
-  (`_bridge_get_visible_segments`, `_bridge_get_turtle_states`, `_bridge_get_bgcolor`,
+  (`_bridge_take_frame`, `_bridge_get_turtle_states`, `_bridge_get_bgcolor`,
   `_bridge_get_tracer_n`, `_bridge_hard_reset`). Everything else crosses the boundary as
   plain data.
 - **Closure-based method tables instead of classes for the API.** `make_turtle_methods(core)`
@@ -685,6 +746,27 @@ The server takes comments only from its own pages: a POST's `Origin` must be its
 
 `test/feedback_test.mjs` covers the entry and the capture, and `test/dev_server_test.mjs` the server's decisions, including that its isolation headers match `public/_headers`.
 
+## Performance tooling (`bench/`, `public/bench/`, `public/perf-worker.js`)
+
+`node bench/harness.mjs` runs a corpus of Lua programs through the real `public/worker.js` in a Node worker thread, and reports what each run cost.
+Regressions are gated on counts, which are the same on every machine: frames, resets, segments logged and sent, bytes posted, and amplification (segments sent ÷ segments logged).
+Timings are recorded and can warn, but never fail.
+`--check` compares a run with the committed `bench/baseline.json`, and `--update-baseline` rewrites it, so a change that alters counts on purpose shows its effect in the diff.
+[spec-perf-tooling.md](spec-perf-tooling.md) has the full design; the harness is its first phase, and the main-thread instrumentation, HUD, bench mode and CI are still to come.
+
+The `run` message takes two optional fields.
+`perf` makes the worker record each frame's phases (`lua`, `take`, `post`, `ack`, `sleep`) and send them in a `perf` message before `done` or `error`.
+`pacing: false` skips the speed-based sleep, leaving frames and segments unchanged.
+The site's own runs set neither, so all they pay for the instrumentation is a null check at each call site and the load of `perf-worker.js`.
+
+| File | Role |
+| --- | --- |
+| `public/bench/` | The corpus: one Lua file per program, and `index.json` with their tags and gates. |
+| `public/perf-worker.js` | The worker's per-frame measurements. |
+| `bench/worker-shim.mjs` | The browser globals `worker.js` needs under Node; the harness's only fakes. |
+| `bench/report.mjs` | The pure core: statistics, run reports, and the baseline gates (`test/bench_test.mjs`). |
+| `bench/harness.mjs` | The shell: runs the corpus, acks frames, reads and writes files. |
+
 ## Deployment
 
 Static files served by a Cloudflare Worker (`wrangler.jsonc`, assets = `./public`). Everything
@@ -708,3 +790,11 @@ Google Fonts is the only third-party origin the pages load from, and losing it o
 Cloudflare serves `library.html` at `/library` and `compsci.html` at `/compsci`, without their extensions.
 The library's previews are committed media files, made ahead of time by a dev tool (see [The library](#the-library-library)), so deploying still needs no build step.
 `package.json` lists only dev tools (Playwright, for that tool, and Wrangler) and is never part of the site.
+
+## Open: writing, drawing, and building visualizations
+
+We need to refine the approach between writing, drawing (in Inkwise), and building visualizations across Lua Turtle (`luaturtleweb`), Inkwise (`inkwise`), and Triangle Lab (`triangle-lab`).
+The approach is not decided yet, so this note records the open question rather than a design.
+The same note is in all three projects, so a decision made in one should be carried to the other two.
+
+_Noted 2026-11-21._

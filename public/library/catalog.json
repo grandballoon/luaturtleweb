@@ -25,6 +25,12 @@
       "concepts": ["graphs", "trigonometry"]
     },
     {
+      "id": "trigturtle",
+      "name": "TrigTurtle",
+      "about": "A turtle whose circles also draw a tangent, the reference triangle, or their sine, cosine and tangent waves.",
+      "concepts": ["trigonometry"]
+    },
+    {
       "id": "parabolas",
       "name": "Parabolas",
       "about": "y = ax², narrower as a grows, and a shifted vertex.",
@@ -208,6 +214,12 @@
       "id": "eigenvector-arrows",
       "name": "Eigenvectors",
       "about": "Most vectors turn when a matrix moves them; eigenvectors only stretch.",
+      "concepts": ["linear-algebra"]
+    },
+    {
+      "id": "eigenvalues-from-trace",
+      "name": "Eigenvalues from trace and determinant",
+      "about": "Half the trace is the eigenvalues' mean and the determinant their product, which pins both down.",
       "concepts": ["linear-algebra"]
     },
     {

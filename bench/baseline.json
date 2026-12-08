@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "label": "unlabelled",
+  "build": "127dd3d-dirty",
+  "programs": {
+    "square": {
+      "counts": {
+        "frames": 189,
+        "resets": 1,
+        "segmentsLogged": 100,
+        "segmentsSent": 100,
+        "bytesPosted": 48890,
+        "amplification": 1
+      },
+      "wall": 22.080167000000017,
+      "p95": {
+        "lua": 0.019499999999993634,
+        "take": 0.15654200000000174,
+        "post": 0.021500000000003183,
+        "ack": 0.015249999999980446,
+        "sleep": 0.0017090000000052896
+      }
+    },
+    "flower36": {
+      "counts": {
+        "frames": 613,
+        "resets": 1,
+        "segmentsLogged": 2160,
+        "segmentsSent": 2160,
+        "bytesPosted": 488717,
+        "amplification": 1
+      },
+      "wall": 125.85554100000002,
+      "p95": {
+        "lua": 0.021665999999981977,
+        "take": 0.26075000000003,
+        "post": 0.015792000000033113,
+        "ack": 0.015084000000001652,
+        "sleep": 0.0005409999999983484
+      }
+    },
+    "flower36-fast": {
+      "counts": {
+        "frames": 181,
+        "resets": 1,
+        "segmentsLogged": 2160,
+        "segmentsSent": 2160,
+        "bytesPosted": 398989,
+        "amplification": 1
+      },
+      "wall": 88.63233300000002,
+      "p95": {
+        "lua": 0.038457999999991443,
+        "take": 0.6378750000001219,
+        "post": 0.017791999999872132,
+        "ack": 0.02141699999992852,
+        "sleep": 0.0005409999998846615
+      }
+    },
+    "spiral200": {
+      "counts": {
+        "frames": 7746,
+        "resets": 1,
+        "segmentsLogged": 4945,
+        "segmentsSent": 4945,
+        "bytesPosted": 2477943,
+        "amplification": 1
+      },
+      "wall": 746.1915419999959,
+      "p95": {
+        "lua": 0.013166999999612017,
+        "take": 0.087666999999783,
+        "post": 0.011833000000024185,
+        "ack": 0.010625000000345608,
+        "sleep": 0.0005420000002231973
+      }
+    },
+    "instant20k": {
+      "counts": {
+        "frames": 1,
+        "resets": 1,
+        "segmentsLogged": 20000,
+        "segmentsSent": 20000,
+        "bytesPosted": 3348252,
+        "amplification": 1
+      },
+      "wall": 1152.2928330000004,
+      "p95": {
+        "lua": 493.73475000000053,
+        "take": 639.530917,
+        "post": 8.856707999999344,
+        "ack": 14.19758400000137,
+        "sleep": 0.0030000000006111804
+      }
+    },
+    "batch50k": {
+      "counts": {
+        "frames": 1,
+        "resets": 1,
+        "segmentsLogged": 50000,
+        "segmentsSent": 50000,
+        "bytesPosted": 10228611,
+        "amplification": 1
+      },
+      "wall": 3752.492624999999,
+      "p95": {
+        "lua": 2022.6202080000003,
+        "take": 1602.3595409999998,
+        "post": 21.8872080000001,
+        "ack": 45.72299999999814,
+        "sleep": 0.011583999999857042
+      }
+    },
+    "filled-star": {
+      "counts": {
+        "frames": 762,
+        "resets": 1,
+        "segmentsLogged": 401,
+        "segmentsSent": 401,
+        "bytesPosted": 243619,
+        "amplification": 1
+      },
+      "wall": 69.73512499999924,
+      "p95": {
+        "lua": 0.007541999999375548,
+        "take": 0.08295799999905284,
+        "post": 0.011916999999812106,
+        "ack": 0.010667000002285931,
+        "sleep": 0.000499999998282874
+      }
+    },
+    "stamps": {
+      "counts": {
+        "frames": 269,
+        "resets": 5,
+        "segmentsLogged": 24,
+        "segmentsSent": 81,
+        "bytesPosted": 70850,
+        "amplification": 3.375
+      },
+      "wall": 22.996084000002156,
+      "p95": {
+        "lua": 0.01299999999901047,
+        "take": 0.08025000000270666,
+        "post": 0.010792000000947155,
+        "ack": 0.00999999999839929,
+        "sleep": 0.0005000000019208528
+      }
+    },
+    "undo-heavy": {
+      "counts": {
+        "frames": 833,
+        "resets": 31,
+        "segmentsLogged": 442,
+        "segmentsSent": 5018,
+        "bytesPosted": 984908,
+        "amplification": 11.352941176470589
+      },
+      "wall": 227.7938749999994,
+      "p95": {
+        "lua": 0.014791999998124084,
+        "take": 0.18729099999836762,
+        "post": 0.014167000001179986,
+        "ack": 0.013624999999592546,
+        "sleep": 0.0005409999976109248
+      }
+    },
+    "clear-loop": {
+      "counts": {
+        "frames": 120,
+        "resets": 120,
+        "segmentsLogged": 960,
+        "segmentsSent": 840,
+        "bytesPosted": 155498,
+        "amplification": 0.875
+      },
+      "wall": 43.195583000000624,
+      "p95": {
+        "lua": 0.07987499999944703,
+        "take": 0.37237499999901047,
+        "post": 0.01487499999711872,
+        "ack": 0.015957999999955064,
+        "sleep": 0.00033400000029359944
+      }
+    },
+    "game-loop": {
+      "counts": {
+        "frames": 400,
+        "resets": 400,
+        "segmentsLogged": 120400,
+        "segmentsSent": 120000,
+        "bytesPosted": 13522021,
+        "amplification": 0.9966777408637874
+      },
+      "wall": 5031.925392000016,
+      "p95": {
+        "lua": 5.774083500000415,
+        "take": 8.54833349999899,
+        "post": 0.20383299999957671,
+        "ack": 0.23764599999776692,
+        "sleep": 0.0019999999985884642
+      }
+    },
+    "multi-turtle": {
+      "counts": {
+        "frames": 1386,
+        "resets": 1,
+        "segmentsLogged": 431,
+        "segmentsSent": 431,
+        "bytesPosted": 1090832,
+        "amplification": 1
+      },
+      "wall": 197.82754199999908,
+      "p95": {
+        "lua": 0.013500000000931323,
+        "take": 0.13516600000002654,
+        "post": 0.012166000000433996,
+        "ack": 0.012499999997089617,
+        "sleep": 0.0003329999963170849
+      }
+    },
+    "text-labels": {
+      "counts": {
+        "frames": 589,
+        "resets": 1,
+        "segmentsLogged": 60,
+        "segmentsSent": 60,
+        "bytesPosted": 131536,
+        "amplification": 1
+      },
+      "wall": 48.22904099999869,
+      "p95": {
+        "lua": 0.012708999995084014,
+        "take": 0.0727919999990263,
+        "post": 0.014124999994237442,
+        "ack": 0.021333000004233327,
+        "sleep": 0.00029200000426499173
+      }
+    },
+    "print-heavy": {
+      "counts": {
+        "frames": 301,
+        "resets": 1,
+        "segmentsLogged": 60,
+        "segmentsSent": 60,
+        "bytesPosted": 72988,
+        "amplification": 1
+      },
+      "wall": 25.855541999997513,
+      "p95": {
+        "lua": 0.024709000004804693,
+        "take": 0.07287499999802094,
+        "post": 0.014290999999502674,
+        "ack": 0.011957999995502178,
+        "sleep": 0.00041700000292621553
+      }
+    },
+    "graph-plot": {
+      "counts": {
+        "frames": 91,
+        "resets": 1,
+        "segmentsLogged": 396,
+        "segmentsSent": 396,
+        "bytesPosted": 95762,
+        "amplification": 1
+      },
+      "wall": 21.75195800000074,
+      "p95": {
+        "lua": 0.04850000000442378,
+        "take": 0.21125000000029104,
+        "post": 0.01241699999809498,
+        "ack": 0.013167000004614238,
+        "sleep": 0.00029200000426499173
+      }
+    }
+  }
+}

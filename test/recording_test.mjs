@@ -1,8 +1,9 @@
 // test/recording_test.mjs
 //
 // The pure functions over a recorded program (public/recording.js): its
-// drawing's extent, when each frame goes up, the view that fits it, and
-// which frame each tick of a preview video shows.
+// drawing's extent, when each frame goes up, the view that fits it, which
+// frame each tick of a preview video shows, and the frames to apply to get
+// there.
 //
 // Run from the repo root, with the Node version in .nvmrc:
 //   node --test test/recording_test.mjs
@@ -10,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { items, drawingBounds, frameTimes, frameAt, fitView, videoFrames } from '../public/recording.js';
+import { items, drawingBounds, frameTimes, frameAt, framesToShow, fitView, videoFrames } from '../public/recording.js';
 
 const frame = (segments = [], turtles = [], work = 0, delay = 0) => ({ segments, turtles, work, delay });
 
@@ -58,4 +59,26 @@ test('a video holds the blank canvas, plays the drawing stretched or squeezed, t
     assert.equal(videoFrames([0, 4000], timeline).length, 25);
     // Drawn in one frame: only the finished drawing.
     assert.deepEqual(videoFrames([0, 0], timeline), [1, 1, 1, 1, 1]);
+});
+
+test('frames apply forward from the one after the frame shown', () => {
+    const frames = [{ reset: true }, { reset: false }, { reset: false }, { reset: false }];
+    assert.deepEqual(framesToShow(frames, -1, 2), [0, 1, 2]);
+    assert.deepEqual(framesToShow(frames, 1, 3), [2, 3]);
+    assert.deepEqual(framesToShow(frames, 2, 2), []);
+});
+
+test('going back starts over from the start', () => {
+    const frames = [{ reset: true }, { reset: false }, { reset: false }, { reset: false }];
+    assert.deepEqual(framesToShow(frames, 3, 1), [0, 1]);
+    assert.deepEqual(framesToShow(frames, 3, 0), [0]);
+});
+
+test('frames apply from the last reset on the way, which replaces what came before', () => {
+    const frames = [{ reset: true }, { reset: false }, { reset: true }, { reset: false }, { reset: true }, { reset: false }];
+    assert.deepEqual(framesToShow(frames, 0, 3), [2, 3]);
+    assert.deepEqual(framesToShow(frames, 5, 3), [2, 3]);
+    assert.deepEqual(framesToShow(frames, 2, 5), [4, 5]);
+    assert.deepEqual(framesToShow(frames, 3, 4), [4]);
+    assert.deepEqual(framesToShow(frames, 4, 5), [5]);
 });

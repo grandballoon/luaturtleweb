@@ -11,7 +11,7 @@
 // tick of the video), so the video is the same however fast the machine is.
 
 import { Renderer } from '/renderer.js';
-import { drawingBounds, fitView, frameTimes, videoFrames } from '/recording.js';
+import { drawingBounds, fitView, frameTimes, framesToShow, videoFrames } from '/recording.js';
 
 const canvas = document.getElementById('canvas');
 const renderer = new Renderer(canvas);
@@ -67,9 +67,11 @@ window.recordPreview = async function recordPreview(code, { runWidth, runHeight,
     let shown = -1;
     const out = indices.map((index) => {
         if (index === shown) return null;
+        for (const i of framesToShow(frames, shown, index)) {
+            renderer.applyFrame({ ...frames[i], ui: frames[i].ui ?? null });
+        }
+        renderer.composite();
         shown = index;
-        const frame = frames[index];
-        renderer.applyFrame(frame.segments, frame.turtles, frame.bgcolor, frame.ui ?? null);
         return image('image/png');
     });
     // The last frame drawn is the finished drawing, held to the end.

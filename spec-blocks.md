@@ -4,6 +4,7 @@ Status: plan steps 1 and 2 implemented in `../love2d_turtle` (branch `blocks-dec
 Parent: [spec-love-port.md](spec-love-port.md), which lists this as an experiment that can start from phase 2 on.
 Companion: the execution trace in that same spec, which this view hooks into if both ship.
 UI: [spec-blocks-ui.md](spec-blocks-ui.md), what the deck looks like and how mouse, keyboard and controller work it.
+Redirected by: [spec-cards-physical.md](spec-cards-physical.md), printed cards on a table read by a phone's camera, 2026-12-05.
 
 ## Purpose
 

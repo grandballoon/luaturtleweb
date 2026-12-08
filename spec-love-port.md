@@ -175,9 +175,11 @@ Syntax errors still come from `load`'s message, whose format is identical in Lua
 
 ### Determinism
 
-The sandbox exposes no `os`, `io` or clock, so a program's output depends only on its code, the canvas size and `math.random`.
+The sandbox exposes no `io` and no moving clock: its `os.time()` and `os.date()` read the moment the run began, which the host records as `time`, like the seed.
+So a program's output depends only on its code, the canvas size, `math.random`'s seed and that start time (and, for dates, the time zone).
 The host seeds `math.random` at the start of every run and records the seed.
 That makes every run reproducible, which the execution trace below relies on, and costs nothing when the trace is off.
+The one input a program can read but not repeat is memory: `collectgarbage("count")`, and when weak-table entries and finalizers go, which the *Programming in Lua* garbage lessons show.
 
 ## Execution trace (optional, experimental)
 

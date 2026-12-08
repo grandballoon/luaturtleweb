@@ -45,6 +45,10 @@ local Random   = require("turtle.random")
 local Plane    = require("turtle.plane")
 local UI       = require("turtle.ui")
 local colors   = require("turtle.colors")
+local Vector   = require("turtle.vector")
+local Matrix   = require("turtle.matrix")
+local degrees  = require("turtle.degrees")
+local Sandbox  = require("turtle.sandbox")
 
 local Host = {}
 
@@ -78,6 +82,12 @@ end
 ----------------------------------------------------------------
 
 local NUMBER, WHOLE, COUNT, POSITIVE = args.NUMBER, args.WHOLE, args.COUNT, args.POSITIVE
+
+-- A matrix's column: a vector, or a number for a matrix with one row.
+local function COLUMN(v)
+    if Vector.is_vector(v) or NUMBER(v) == nil then return nil end
+    return "a vector or a number"
+end
 local ALIGN = args.one_of("left", "center", "right")
 local UNITS = args.one_of("equal", "stretch")
 local function UNITS_OR_BOX(v)
@@ -155,6 +165,9 @@ end
 --   seed           the seed of this instance's math.random; chosen if
 --                  omitted, and kept as instance.seed so a run can be
 --                  reproduced
+--   time           the moment the program's os.time() and os.date()
+--                  report, in seconds; now if omitted, and kept as
+--                  instance.time, for the same reason
 --   commands       commands the shell adds to the built-in ones:
 --                  { turtle = { name = { check, run(c, ...), draws } },
 --                    screen = { name = { check, run(...) } } }, shaped like
@@ -171,6 +184,11 @@ end
 --                  input event through instance.input(), then returns
 --                  true; false ends the loop. Without it, a program's
 --                  handlers never run and its controls never move.
+--   fatal          function(err) → boolean: an error the program may not
+--                  catch with pcall, xpcall or coroutine.resume (the
+--                  shell's Stop and its infinite-loop guard)
+--   on_coroutine   function(co), called for each coroutine the program
+--                  creates (the web copies its instruction hook onto it)
 ----------------------------------------------------------------
 
 -- Default ink (pen + fill) and paper (background), as color names.
@@ -225,6 +243,7 @@ function Host.new(opts)
     local current_graph = Plane.on_canvas(plane, W, H)
 
     self.seed = opts.seed or os.time()
+    self.time = opts.time or os.time()
     local random, randomseed = Random.new(self.seed)
 
     ----------------------------------------------------------------
@@ -639,6 +658,13 @@ function Host.new(opts)
         end_fill   = { run = undoable("end_fill", true) },
         filling    = { run = function(c) return c:is_filling() end },
 
+        line       = {
+            check = function(a)
+                a:point()
+                a:point()
+            end,
+            run = undoable("line", true),
+        },
         dot        = {
             check = function(a)
                 a:opt("size", NUMBER)
@@ -697,6 +723,34 @@ function Host.new(opts)
 
     -- Commands that act on the screen as a whole: globals only.
     local SCREEN_COMMANDS = {
+        -- A value, not a drawing: a vector with arithmetic (see vector.lua).
+        vec = {
+            check = function(a)
+                a:req("x", NUMBER)
+                a:req("y", NUMBER)
+                a:opt("z", NUMBER)
+                a:opt("w", NUMBER)
+            end,
+            run = Vector.vec,
+        },
+
+        -- A matrix: a transformation, written as where each basis vector
+        -- lands (see matrix.lua). Up to four columns, as vec has up to four
+        -- components.
+        mat = {
+            check = function(a)
+                a:req("column 1", COLUMN)
+                a:opt("column 2", COLUMN)
+                a:opt("column 3", COLUMN)
+                a:opt("column 4", COLUMN)
+            end,
+            run = Matrix.mat,
+        },
+
+        -- Trigonometry in degrees, like the turtle's turns (see degrees.lua).
+        sin = { check = function(a) a:req("degrees", NUMBER) end, run = degrees.sin },
+        cos = { check = function(a) a:req("degrees", NUMBER) end, run = degrees.cos },
+
         bgcolor = {
             check = color,
             run = function(r, g, b, a)
@@ -898,45 +952,45 @@ function Host.new(opts)
     -- What the shell reads.
     ----------------------------------------------------------------
 
-    -- A fresh sandbox env for user code: a whitelisted Lua stdlib subset
-    -- and every command and alias as a global. Its math is a copy whose
-    -- random and randomseed are this instance's own (see random.lua).
+    -- A fresh sandbox env for user code: the standard library a program
+    -- may use (sandbox.lua) and every command and alias as a global. Its
+    -- math is a copy whose random and randomseed are this instance's own
+    -- (see random.lua).
     function self.env()
         local env_math = {}
         for k, v in pairs(math) do env_math[k] = v end
         env_math.random, env_math.randomseed = random, randomseed
 
-        local env = {
-            math     = env_math,
-            ipairs   = ipairs,
-            pairs    = pairs,
-            tostring = tostring,
-            tonumber = tonumber,
-            print    = opts.print or print,
-            type     = type,
-            string   = string,
-            table    = table,
-            pcall    = pcall,
-            error    = error,
-            select   = select,
-            unpack   = unpack,
-        }
-        for name, fn in pairs(api) do env[name] = fn end
         -- A desktop-only command this host doesn't have (a program brought
         -- over from the desktop app) says so instead of being a nil global.
-        return setmetatable(env, { __index = function(_, name)
+        local env = setmetatable({}, { __index = function(_, name)
             if Host.DESKTOP_ONLY[name] then
                 error(name .. " works only in the Lua Turtle desktop app", 2)
             end
         end })
+        local stdlib = Sandbox.stdlib(env, {
+            math = env_math,
+            print = opts.print or print,
+            now = self.time,
+            fatal = opts.fatal,
+            on_coroutine = opts.on_coroutine,
+        })
+        for name, value in pairs(stdlib) do env[name] = value end
+        for name, fn in pairs(api) do env[name] = fn end
+        return env
     end
 
     function self.screen() return screen end
     function self.default_turtle() return core end
 
+    -- The plane the canvas shows now (see plane.lua), and segments from the
+    -- log projected through it to pixels.
+    function self.plane() return plane end
+    function self.project(segments) return Plane.project(plane, segments, W, H) end
+
     -- The visible segments, in pixels.
     function self.visible_segments()
-        return Plane.project(plane, screen:visible_segments(), W, H)
+        return self.project(screen:visible_segments())
     end
 
     -- All turtle head states (position, heading, visible, pen up or down,

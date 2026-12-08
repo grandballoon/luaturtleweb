@@ -18,7 +18,7 @@
 // up to the owner (command-reference.js): show(code) plays it, stop() stops.
 
 import { Renderer } from './renderer.js';
-import { drawingBounds, fitView, frameAt, frameTimes } from './recording.js';
+import { drawingBounds, fitView, frameAt, frameTimes, framesToShow } from './recording.js';
 
 const START_HOLD_MS  = 600;    // the blank canvas, before the program's first frame
 const END_HOLD_MS    = 2000;   // the finished drawing, before the loop restarts
@@ -120,9 +120,12 @@ export function createCommandPreview({ canvas, output, canvasSize }) {
     }
 
     function drawFrame(index) {
+        for (const i of framesToShow(playing.frames, shown, index)) {
+            const frame = playing.frames[i];
+            renderer.applyFrame({ ...frame, ui: frame.ui ?? null });
+        }
+        renderer.composite();
         shown = index;
-        const frame = playing.frames[index];
-        renderer.applyFrame(frame.segments, frame.turtles, frame.bgcolor, frame.ui ?? null);
         const printed = playing.printedBy[index];
         output.querySelectorAll('.preview-line').forEach((line, i) => {
             line.classList.toggle('pending', i >= printed);

@@ -10,6 +10,9 @@ plan.md
 # Dev-only UI feedback for Claude (tools/dev-server.mjs)
 ui-feedback.md
 
+# Benchmark runs (bench/harness.mjs); bench/baseline.json is committed
+bench/results
+
 # macOS
 .DS_Store
 

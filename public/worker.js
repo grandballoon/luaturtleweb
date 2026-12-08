@@ -8,8 +8,9 @@
 //
 // Each animation substep in turtle_web.lua calls _bridge_post_frame() (a JS
 // function exposed as a Lua global). That function:
-//   1. Posts a {type:"frame", ...} message to the main thread with the current
-//      visible segment list, turtle states, and bgcolor.
+//   1. Posts a {type:"frame", ...} message to the main thread with the
+//      segments drawn since the last frame (or, on a reset, every visible
+//      segment), turtle states, and bgcolor. See turtle/frames.lua.
 //   2. Calls Atomics.wait(sabI32, 0, 0) to block until the main thread acks.
 //   3. After waking, checks sabI32[1] (stop flag) and throws if set.
 //
@@ -21,13 +22,18 @@
 //                                            program; lessons are the Lessons
 //                                            sidebar's chapters (turtle/lessons.lua)
 //   {type: "init-error", message}          — the VM failed to load
-//   {type: "frame", segments, turtles, bgcolor}
+//   {type: "frame", reset, segments, turtles, bgcolor}
+//                                          — reset false: segments are new since the
+//                                            last frame, to draw over it; reset true:
+//                                            they are the whole canvas, to start over
 //   {type: "ui", runId, ui}                — the program's controls and the input it
 //                                            wants (turtle/ui.lua via host.ui()), sent
 //                                            whenever they change; not acked
 //   {type: "listening", runId}             — the program's code has run and it waits
 //                                            for input, until Stop
 //   {type: "print", runId, lines}          — buffered print() output
+//   {type: "perf", runId, frames, totals}  — a perf run's measurements (perf-worker.js),
+//                                            just before its "done" or "error"
 //   {type: "done", runId}                  — user code finished or was stopped
 //   {type: "error", runId, message, line, usage}
 //                                          — user code threw; line is the 1-based
@@ -38,8 +44,9 @@
 //   {type: "recording", id, frames, error, truncated}
 //                                          — reply to "record": every frame the
 //                                            program posted, in order, each as
-//                                            {segments, turtles, bgcolor, ui, prints,
-//                                            work, delay}; error is the message if
+//                                            {reset, segments, turtles, bgcolor, ui,
+//                                            prints, work, delay}, segments as in
+//                                            "frame"; error is the message if
 //                                            the program threw, else null;
 //                                            truncated is true if it was cut off
 //                                            at MAX_RECORDED_FRAMES
@@ -53,7 +60,11 @@
 // the program one event at a time through _bridge_input.
 //
 // Messages received FROM main thread:
-//   {type: "run", runId, code, sab, inputSab, canvasWidth, canvasHeight}
+//   {type: "run", runId, code, sab, inputSab, canvasWidth, canvasHeight, perf, pacing}
+//                                         — perf (default false) records per-frame
+//                                           timings and replies with "perf";
+//                                           pacing (default true) false skips the
+//                                           speed-based sleep (benchmarks only)
 //   {type: "record", id, code, canvasWidth, canvasHeight}
 //                                         — run code without pacing or blocking,
 //                                           collecting its frames instead of
@@ -61,7 +72,7 @@
 //                                           plays them back)
 //   {type: "stop"}                        — redundant (sab[1] is the primary stop mechanism)
 
-importScripts('./wasmoon.js');
+importScripts('./wasmoon.js', './perf-worker.js');
 
 let lua        = null;
 let sabI32     = null;   // Int32Array view of the SharedArrayBuffer
@@ -72,6 +83,8 @@ let input      = null;   // the run's input queue (input-queue.js)
 let queue      = null;   // input-queue.js, once loaded
 let uiVersion  = -1;     // the program's UI as last sent (host.ui_version())
 let listening  = false;  // this run has said it waits for input
+let perf       = null;   // this run's PerfRecorder (perf-worker.js), if it asked for one
+let pacing     = true;   // whether this run sleeps between frames
 
 // A demo that is still drawing after this many frames is cut off there.
 const MAX_RECORDED_FRAMES = 5000;
@@ -100,6 +113,11 @@ async function initLua() {
         'turtle/random.lua',
         'turtle/plane.lua',
         'turtle/ui.lua',
+        'turtle/degrees.lua',
+        'turtle/vector.lua',
+        'turtle/matrix.lua',
+        'turtle/sandbox.lua',
+        'turtle/frames.lua',
         'turtle/host.lua',
         'turtle/turtle_web.lua',
     ];
@@ -199,10 +217,14 @@ function sleepMs(ms) {
     Atomics.wait(tmp, 0, 0, ms);
 }
 
-// What the canvas shows right now.
-function snapshot() {
+// What changed on the canvas since the last frame taken: the segments
+// added since (reset false) or all of them (reset true), and the turtles
+// and background as they are now. Frames must be applied in order.
+function takeFrame() {
+    const { reset, segments } = lua.global.get('_bridge_take_frame')();
     return {
-        segments: lua.global.get('_bridge_get_visible_segments')(),
+        reset,
+        segments,
         turtles:  lua.global.get('_bridge_get_turtle_states')(),
         bgcolor:  lua.global.get('_bridge_get_bgcolor')(),
     };
@@ -223,16 +245,22 @@ function postFrameAndWait(delayMs) {
     if (recording) return recordFrame(delayMs);
     if (!sabI32) return;
 
-    const frame = snapshot();
+    perf?.enter('take');
+    const frame = takeFrame();
+    perf?.describe(frame.segments, frame.reset, delayMs);
+    perf?.enter('post');
     flushPrints();
     flushUI();
     postMessage({ type: 'frame', ...frame });
 
+    perf?.enter('ack');
     Atomics.wait(sabI32, 0, 0);
     Atomics.store(sabI32, 0, 0);
 
     // Delay AFTER the ack so the frame is already visible
-    sleepMs(delayMs || 0);
+    perf?.enter('sleep');
+    if (pacing) sleepMs(delayMs || 0);
+    perf?.endFrame();
 
     stopIfAsked();
     programWaited();
@@ -284,11 +312,11 @@ function waitForInput() {
 // A recorded frame keeps what a live one would post, plus the print() output
 // that came before it, and the time a live run spends around it: work, the
 // ms of computing since the previous frame (running Lua, taking this
-// snapshot), and delay, the pause after it.
+// frame), and delay, the pause after it.
 function recordFrame(delayMs) {
     if (recording.length >= MAX_RECORDED_FRAMES) throw new Error('__STOPPED__');
     programWaited();
-    const frame = { ...snapshot(), ui: lua.global.get('_bridge_get_ui')(), prints: takePrints(), delay: delayMs || 0 };
+    const frame = { ...takeFrame(), ui: lua.global.get('_bridge_get_ui')(), prints: takePrints(), delay: delayMs || 0 };
     const now = performance.now();
     frame.work = now - recordedAt;
     recordedAt = now;
@@ -321,9 +349,12 @@ async function execute() {
 
         -- Counted since the last frame (worker.js resets it), so only code
         -- that runs this long without drawing, or waiting for input, stops.
+        -- Drawing with tracer(0) posts no frames, so the count starts over
+        -- too if the log has grown since it last reached the limit.
         _instructions_since_frame = 0
         local hook_calls = 0
         local LIMIT = 50000000
+        local logged = _bridge_get_log_length()
         debug.sethook(function()
             hook_calls = hook_calls + 1
             _instructions_since_frame = _instructions_since_frame + 1000
@@ -332,8 +363,14 @@ async function execute() {
                 error("__STOPPED__", 0)
             end
             if _instructions_since_frame >= LIMIT then
-                debug.sethook()
-                error("Possible infinite loop (ran " .. LIMIT .. " instructions without drawing)", 2)
+                local now = _bridge_get_log_length()
+                if now ~= logged then
+                    logged = now
+                    _instructions_since_frame = 0
+                else
+                    debug.sethook()
+                    error("Possible infinite loop (ran " .. LIMIT .. " instructions without drawing)", 2)
+                end
             end
         end, "", 1000)
 
@@ -374,16 +411,26 @@ async function execute() {
     if (lua.global.get('_bridge_get_tracer_n')() !== 0) postFrameAndWait();
 }
 
+// Sends a perf run's measurements, once, before its last message.
+function flushPerf() {
+    if (!perf) return;
+    const { frames, totals, transfer } = perf.finish(lua.global.get('_bridge_get_log_length')());
+    perf = null;
+    postMessage({ type: 'perf', runId, frames, totals }, transfer);
+}
+
 async function runCode() {
     try {
         resetVM();
         await execute();
         flushPrints();
+        flushPerf();
         postMessage({ type: 'done', runId });
 
     } catch (err) {
         const raw = err.message || String(err);
         flushPrints();
+        flushPerf();
 
         if (raw.includes('__STOPPED__')) {
             postMessage({ type: 'done', runId });  // clean stop, not an error
@@ -443,6 +490,8 @@ self.onmessage = async (e) => {
         Atomics.store(sabI32, 0, 0);
         Atomics.store(sabI32, 1, 0);
         queue.drainEvents(input);   // meant for the run this one replaces
+        pacing = msg.pacing !== false;
+        perf   = msg.perf ? new PerfRecorder() : null;
         loadCode(msg);
         await runCode();
 

@@ -121,11 +121,16 @@ test("production's hostnames are wrangler.jsonc's production routes", () => {
 const read = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
 const unique = (names) => [...new Set(names)].sort();
 
+// Flags that choose content rather than show a control, so they have no
+// elements of their own: math-lessons adds the math curriculum to the
+// Lessons and Transcribe panels.
+const CONTENT_FLAGS = ['math-lessons'];
+
 test('every flag marks its elements on the page and guards its wiring', () => {
     const flagNames = unique(Object.keys(JSON.parse(read('flags.json'))));
     const marked = unique([...read('index.html').matchAll(/\bdata-feature="([^"]+)"/g)].map(m => m[1]));
     const guarded = unique([...read('app.js').matchAll(/\bfeature\('([^']+)'\)/g)].map(m => m[1]));
-    assert.deepEqual(marked, flagNames);
+    assert.deepEqual(marked, flagNames.filter((name) => !CONTENT_FLAGS.includes(name)));
     assert.deepEqual(guarded, flagNames);
 });
 

@@ -1,5 +1,6 @@
 {
   "sine-waves": "1d767687a425a1ca",
+  "trigturtle": "5d2b1bf68f03530a",
   "parabolas": "a101750a59c15b54",
   "damped-oscillation": "9321c0b49ebb24c6",
   "fourier-square-wave": "175197d1e27cc240",
@@ -31,6 +32,7 @@
   "linear-combinations": "d1984b43f0aca394",
   "linear-map-grid": "5bfdf8defd9211bc",
   "eigenvector-arrows": "dfd247757df6d22f",
+  "eigenvalues-from-trace": "d7031db70f8d04c3",
   "least-squares-line": "fc36ada314d0e5c1",
   "solving-with-sliders": "6b18c68d6b433b2e",
   "svd-circle": "c710983f73c63bbf"

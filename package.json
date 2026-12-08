@@ -5,7 +5,7 @@
   "description": "Lua Turtle on the web. The site in public/ has no build step; these are dev tools only.",
   "scripts": {
     "dev": "node tools/dev-server.mjs",
-    "test": "node --test test/*.mjs && sh test/run.sh",
+    "test": "node --test test/*.mjs && sh test/run.sh && python3 -m unittest discover -s test -p '*_test.py'",
     "previews": "node tools/library-previews.mjs",
     "coverage": "node tools/compsci-coverage.mjs",
     "deploy:staging": "npm test && wrangler deploy --env staging"

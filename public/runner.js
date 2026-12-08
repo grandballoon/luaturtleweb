@@ -100,7 +100,8 @@ export function createRunner({
         if (msg.type === 'frame') {
             // Always render and ack, even a straggler from a replaced run:
             // the worker blocks until it gets the ack.
-            renderer.applyFrame(msg.segments, msg.turtles, msg.bgcolor);
+            renderer.applyFrame(msg);
+            renderer.requestComposite();
             Atomics.store(sabI32, 0, 1);
             Atomics.notify(sabI32, 0);
             return;

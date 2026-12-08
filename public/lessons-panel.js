@@ -13,8 +13,8 @@
 // floating, the table of contents, what it remembers (localStorage: the
 // page, where it sits), and keys pressed inside it. Decisions live in
 // lessons.js and floating.js, which this only renders and applies.
-// Delegates: running a program and putting it in the editor to its owner
-// (app.js), through onRun and onOpen.
+// Delegates: running a program, putting it in the editor, and typing it in
+// by hand to its owner (app.js), through onRun, onOpen and onTranscribe.
 
 import {
     lessonPages, pageIndex, pagerView, lessonIntro, contents, paragraphParts, keyAction, pageAfter, movePage,
@@ -32,8 +32,9 @@ const DONE_RESET_MS = 1500;
 // els: the panel's elements, by the ids in index.html. headerBottom()
 // says where the page's header ends, so the window first floats below it.
 // onRun(code) runs a page's program; onOpen(code) puts it in the editor;
-// onClose() hands focus back.
-export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onClose }) {
+// onTranscribe(page), when given, starts typing the page's program in by
+// hand (els.transcribe is its button); onClose() hands focus back.
+export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscribe, onClose }) {
     let pages = [];
     let index = 0;
     let showingContents = false;
@@ -137,6 +138,7 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onClose }
         els.problem.textContent = page.problem ?? '';
         els.text.replaceChildren(...page.text.map((text) => paragraph(text)));
         els.steps.replaceChildren(...page.steps.map((step, i) => stepItem(step, i + 1)));
+        els.steps.hidden = page.steps.length === 0;
         els.codeLines.textContent = lineNumbers(page.code);
         highlightLua(page.code, els.code);
         els.source.hidden = !page.source;
@@ -251,6 +253,16 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onClose }
         onOpen(pages[index].code);
         if (!floating) close();
     });
+
+    // Typing it in happens in the editor, so a docked panel steps aside too.
+    if (onTranscribe && els.transcribe) {
+        els.transcribe.addEventListener('click', () => {
+            onTranscribe(pages[index]);
+            if (!floating) close();
+        });
+    } else {
+        els.transcribe?.remove();
+    }
 
     let copyReset = 0;
     els.copy.addEventListener('click', async () => {

@@ -2,5 +2,6 @@
   "share": false,
   "export": true,
   "lessons": "staging",
+  "math-lessons": false,
   "transcribe": "staging"
 }

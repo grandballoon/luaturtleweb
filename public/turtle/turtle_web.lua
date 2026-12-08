@@ -17,9 +17,11 @@
 -- worker.js sets _canvas_width/_canvas_height before each run, and overrides
 -- the global print to buffer output; both are read when a run starts.
 
-local Host = require("turtle.host")
+local Host   = require("turtle.host")
+local Frames = require("turtle.frames")
 
 local host
+local frame_state   -- what the last frame taken saw (turtle/frames.lua)
 
 local function post_frame(delay_ms)
     if type(_bridge_post_frame) == "function" then _bridge_post_frame(delay_ms) end
@@ -33,15 +35,37 @@ local function wait_input()
     return false
 end
 
+-- The errors worker.js raises to end a run: Stop (from its instruction
+-- hook, or thrown from JS while a frame posts) and the infinite-loop guard.
+-- A program's pcall, xpcall or coroutine.resume must not catch them.
+-- Errors thrown from JS arrive as JS objects, so they are read as text.
+local function fatal(err)
+    local ok, text = pcall(tostring, err)
+    if not ok then return false end
+    return text:find("__STOPPED__", 1, true) ~= nil
+        or text:find("Possible infinite loop", 1, true) ~= nil
+end
+
+-- Lua 5.4 keeps one hook per coroutine, so each coroutine a program makes
+-- gets the instruction hook of the thread that made it (worker.js sets it
+-- on the main thread), and Stop and the loop guard reach code inside it.
+local function on_coroutine(co)
+    local hook, mask, count = debug.gethook()
+    if type(hook) == "function" then debug.sethook(co, hook, mask, count) end
+end
+
 -- Hard reset: a new host instance, so nothing leaks between runs.
 -- Called by worker.js before running new user code.
 function _bridge_hard_reset()
     host = Host.new({
-        width      = _canvas_width,
-        height     = _canvas_height,
-        post_frame = post_frame,
-        wait_input = wait_input,
+        width        = _canvas_width,
+        height       = _canvas_height,
+        post_frame   = post_frame,
+        wait_input   = wait_input,
+        fatal        = fatal,
+        on_coroutine = on_coroutine,
     })
+    frame_state = nil
     Host.forget_failure()
 end
 
@@ -51,9 +75,20 @@ function _turtle_make_env()
     return host.env()
 end
 
-function _bridge_get_visible_segments() return host.visible_segments() end
+-- The next frame's segments, in pixels: those added since the last frame
+-- taken (reset false), or the whole visible list (reset true), for the
+-- renderer to append or to start over from (turtle/frames.lua).
+function _bridge_take_frame()
+    local reset, segments
+    reset, segments, frame_state = Frames.take(frame_state, host.screen(), host.plane())
+    return { reset = reset, segments = host.project(segments) }
+end
+
 function _bridge_get_turtle_states()    return host.turtle_states() end
 function _bridge_get_bgcolor()          return host.bgcolor() end
+
+-- How many entries the segment log holds, for the performance tooling.
+function _bridge_get_log_length() return #host.screen().segments end
 
 -- So worker.js can decide whether to post the final frame.
 function _bridge_get_tracer_n() return host.tracer_n() end

@@ -208,6 +208,28 @@ function Core:setpos(x, y)
     end
 end
 
+-- A line between two points in this turtle's pen, whether the pen is up
+-- or down, without moving the turtle. Each point is x, y or a table {x, y}:
+-- line(0, 0, 100, 50), line({0, 0}, {100, 50}), line(p, 100, 50).
+function Core:line(...)
+    local values, ends, i = { ... }, {}, 1
+    for e = 1, 2 do
+        local v = values[i]
+        if type(v) == "table" then
+            ends[e], i = { v[1], v[2] }, i + 1
+        else
+            ends[e], i = { v, values[i + 1] }, i + 2
+        end
+    end
+    self:_log({
+        type  = "line",
+        from  = ends[1],
+        to    = ends[2],
+        color = {table.unpack(self.pen_color)},
+        width = self.pen_size,
+    })
+end
+
 function Core:setx(x) self:setpos(x, self.y) end
 function Core:sety(y) self:setpos(self.x, y) end
 
