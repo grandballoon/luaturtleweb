@@ -30,6 +30,7 @@ import { readCommandCatalog }   from './command-catalog.js';
 import { initGamepad }          from './gamepad-controller.js';
 import { createLessonsPanel }   from './lessons-panel.js';
 import { createTranscribePanel } from './transcribe-panel.js';
+import { CATALOG_PATH, programPaths, bookChapter } from './programming-in-lua.js';
 import { createRunner }         from './runner.js';
 import { createProgramInput }   from './program-input.js';
 import { createLuaEditor }      from './lua-editor.js';
@@ -288,8 +289,7 @@ const runner = createRunner({
     onReady(msg) {
         usageCatalog = msg.usage || {};
         commandRef.setDemoPrograms(msg.demos);
-        lessons?.setLessons(msg.lessons);
-        transcribe?.setLessons(msg.lessons);
+        setCurriculum(msg.lessons);
         setStatus(`Ready · ${RUN_SHORTCUT} to run`);   // a waiting run's status follows at once
     },
     onFail(detail) {
@@ -490,6 +490,7 @@ const lessons = feature('lessons') ? createLessonsPanel({
     headerBottom: () => document.querySelector('header').getBoundingClientRect().bottom,
     onRun:    (code) => { gamepad.closeMapping(); runLesson(code); },
     onOpen:   openInEditor,
+    onTranscribe: feature('transcribe') ? (page) => transcribe.start(`lesson:${page.id}`) : undefined,
     onClose:  () => editor.focus(),
 }) : null;
 if (lessons) {
@@ -539,6 +540,43 @@ if (transcribe) {
         .then((r) => (r.ok ? r.json() : null))
         .then((catalog) => catalog && transcribe.setCatalog(catalog))
         .catch((err) => console.warn('Could not load the library catalog:', err));
+}
+
+// ---- What the Lessons and Transcribe offer ----
+
+// The Programming in Lua programs come first, from their own files; the
+// math curriculum (turtle/lessons.lua, sent by the worker) follows where
+// its flag is on. Both panels get the same chapters whenever either part
+// arrives.
+let book = null;
+let curriculum = [];
+
+function publishLessons() {
+    const chapters = [...(book ? [book] : []), ...(feature('math-lessons') ? curriculum : [])];
+    lessons?.setLessons(chapters);
+    transcribe?.setLessons(chapters);
+}
+
+// Wasmoon sends an empty Lua table as {}, and a list as an array.
+function setCurriculum(chapters) {
+    curriculum = Array.isArray(chapters) ? chapters : Object.values(chapters ?? {});
+    publishLessons();
+}
+
+async function loadBook() {
+    const base = (path) => new URL(path, import.meta.url);
+    const catalog = await fetch(base(CATALOG_PATH)).then((r) => (r.ok ? r.json() : null));
+    if (!catalog) return;
+    const sources = new Map(await Promise.all(programPaths(catalog).map(async (path) => {
+        const r = await fetch(base(path));
+        return [path, r.ok ? await r.text() : null];
+    })));
+    book = bookChapter(catalog, sources);
+    publishLessons();
+}
+
+if (lessons || transcribe) {
+    loadBook().catch((err) => console.warn('Could not load the Programming in Lua lessons:', err));
 }
 
 // ---- Game controller ----

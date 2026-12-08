@@ -304,6 +304,11 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         setLessons(chapters) { pages = lessonPages(chapters); rebuild(); },
         // The library's catalog (library/catalog.json).
         setCatalog(next) { catalog = next; rebuild(); },
+        // Opens the panel on the sample with this id, to type it in now.
+        start(id) {
+            if (!isOpen()) open();
+            choose(id);
+        },
         open, close, toggle, isOpen,
         hasFocus: () => els.panel.contains(document.activeElement),
     };

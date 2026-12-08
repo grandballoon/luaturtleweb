@@ -30,7 +30,7 @@ Layer boundaries, top to bottom:
 | Creative page | `creative.html`, `creative.css`, `creative-page.js`, `creative.js`, `creative/` | `/creative`: creative coding credited to its artists, each work with the math in its picture and its code, its license, the concepts it draws on, and our turtle versions (see [Creative coding](#creative-coding-creative)) |
 | Browsing | `browse.css`, `example-stage.js`, `example-cards.js` | What `/library`, `/compsci` and `/creative` share: their layout, the stage that runs an example with its code beneath, and the example cards with their previews |
 | UI panels | `dock.js`, `terminal.js`, `splitter.js`, `canvas-view.js`, `command-reference.js`, `command-preview.js`, `usage-popup.js`, `command-lookup.js`, `lessons-panel.js` | A collapsible, resizable panel docked under a column; the output panel under the canvas; editor/canvas divider; canvas toolbar + pan/zoom gestures; searchable command reference, docked under the editor; the reference's miniature demo player (its timing and fit in `recording.js`, pure); a command's example calls in a popup; Cmd/Ctrl+click on a command to show them; the Lessons sidebar over the editor |
-| Lessons | `lessons.js`, `floating.js`, `turtle/lessons.lua` | The Lessons sidebar's pages, steps, contents and key moves, and where its floating window sits, as pure functions; the lessons themselves as data, with a runnable, step-by-step program per example |
+| Lessons | `lessons.js`, `floating.js`, `programming-in-lua.js`, `turtle/lessons.lua` | The Lessons sidebar's pages, steps, contents and key moves, and where its floating window sits, as pure functions; the lessons themselves as data, with a runnable, step-by-step program per example |
 | Transcribe | `transcribe.js`, `samples.js`, `transcribe-panel.js` | Typing a sample program in by hand, checked as it is typed: the check, token by token and character by character, as pure functions; the samples (every Lessons and Library program) and searching them; the panel over the canvas column that shows the sample line by line and marks the editor (see [Transcribe](#transcribe)) |
 | Controller | `gamepad-controller.js`, `gamepad-input.js`, `gamepad-layout.js`, `gamepad-bindings.js`, `gamepad-menu.js`, `gamepad-mapping.js`, `command-catalog.js`, `recent-commands.js`, `favorites.js` | Working the app with a game controller: the functions a button can do; reading presses; the controller's buttons and drawing; which function each button is mapped to; the menu of commands; the view that shows and changes the mapping; the reference's commands as data; the recently used list; favorites in categories |
 | Highlighting | `lua-highlight.js` | The turtle-command pattern the editor highlights, and editor-identical highlighting for code shown outside it |
@@ -491,7 +491,9 @@ The page's link names a group (`/creative#patterns`) or a work (`/creative#subst
 
 ### Lessons sidebar
 
-The Lessons button (⌘⇧L, Ctrl+Shift+L elsewhere) pops a sidebar up over the editor column that teaches the Linear Equations and Quadratic Equations chapters of Triangle Lab, after chapters 3 and 6 of The Art of Problem Solving, Volume 1.
+The Lessons button (⌘⇧L, Ctrl+Shift+L elsewhere) pops a sidebar up over the editor column with two sections.
+First comes Programming in Lua: one short program per idea of the language, chapter by chapter after the book's 4th edition.
+Then, where the `math-lessons` flag is on (it is off), the Linear Equations and Quadratic Equations chapters of Triangle Lab, after chapters 3 and 6 of The Art of Problem Solving, Volume 1.
 Each page is one example: what it is about, its program step by step (each step a chunk of the program with its line numbers, and what that chunk does), and then the whole program, which the learner can run on the canvas, open in the editor, or copy.
 The sidebar is docked over the editor column, or detached into a window that floats over the page, so a learner can read it beside the editor while typing a program in by hand.
 The floating window is dragged by its header and resized from any of its edges or corners, so it can be widened leftward to show long lines of code even when it sits against the right of the window.
@@ -505,6 +507,10 @@ The pieces, each with one job:
   The explanation sits right above the code it explains, so the two are edited together.
   A step marked `--::` shows folded; no lesson uses that now.
   `test/lessons_test.lua` checks the shape, that every lesson has at least two metaphors and two applications, each named and saying something, that a plane example's first step starts with `graph(`, that each step's chunk is found at its line and that the steps cover the whole program, and runs every program on the host at two canvas sizes, checking that it draws inside the canvas.
+- **`public/programming-in-lua/` holds the book's programs.** Each is a plain `.lua` file whose opening comment says what it shows, its first line naming the chapter.
+  `catalog.json` orders the chapters and their programs, and gives each chapter a summary and each program a title.
+  `programming-in-lua.js` turns the catalog and the files into one chapter in the shape of `turtle/lessons.lua`'s (the book's chapters as its lessons, each program an example with no steps), so the sidebar and Transcribe take it like the rest; `app.js` fetches the files and puts the book first.
+  `test/programming_in_lua_test.mjs` checks that the catalog and the files agree and covers the module, and `test/programming_in_lua_test.lua` runs every program on the host at two canvas sizes.
 - **`worker.js` carries them.** `turtle_web.lua`'s `_bridge_get_lessons` loads the data, and the `ready` message sends it once, as it does the demos; the host itself never loads it.
 - **`lessons.js` decides.** Pure functions turn the chapters into a flat list of pages and say which page a move or key leads to, where a page sits in its lesson, what a lesson's first page opens with, what the contents list, and which parts of a paragraph are `code`.
   `test/lessons_test.mjs` covers it.
@@ -515,6 +521,7 @@ The pieces, each with one job:
   Esc closes it from inside, like the reference.
 - **`app.js` runs the programs.** A page's Run starts a normal run with the page's code, without touching the editor; its errors go to the terminal with the lesson program's line, and never mark an editor line.
   Open in editor replaces the editor's text with `setValue`, which the editor's undo reverses; when docked, the sidebar also closes so the code is in view.
+  Type it in, where Transcribe is on, opens the Transcribe panel on the page's program, to be typed into an empty editor and checked as it goes.
 
 Docked, the sidebar covers only the editor column, so the drawing is always in view while the learner reads about it.
 Detached, it is `position: fixed` and stays where it was left, above the canvas's own overlays.
@@ -610,7 +617,8 @@ Both run with the Node version in `.nvmrc`: `node --test test/*.mjs`.
 
 A feature can be switched off with one flag, without touching its code.
 `public/flags.json` names each flag and says whether it is on: `true`, `false`, or `"staging"`, which is on everywhere but the production site, so in staging and the dev server.
-Today they are `share`, `export`, `lessons` and `transcribe`; the last two are `"staging"`.
+Today they are `share`, `export`, `lessons`, `math-lessons` and `transcribe`; `lessons` and `transcribe` are `"staging"`.
+`math-lessons` chooses content rather than showing a control: it adds the math curriculum (`turtle/lessons.lua`) to the Lessons and Transcribe panels after the Programming in Lua section, and is off, so the book is all they offer (`?flags=math-lessons` brings it back in one tab).
 Production and staging serve the same `public/`, so the page tells them apart by its hostname: `flags.js`'s `PRODUCTION_HOSTS`, which `test/flags_test.mjs` keeps equal to the production routes in `wrangler.jsonc`.
 
 - **`flags.js` decides.** Pure functions read the file, apply a tab's `?flags=` overrides, and make the edits the CLI asks for.
@@ -624,7 +632,7 @@ Production and staging serve the same `public/`, so the page tells them apart by
 
 The site is static, so a change goes live on the next deploy, and in the dev server on the next page load.
 `?flags=-share,lessons` turns flags off (or, without the `-`, on) in one tab only, for trying a change before committing it; it ignores names the file does not have, and never turns a `"staging"` flag on in production.
-Adding a flag means adding it to `flags.json`, marking the feature's elements in `index.html` with `data-feature`, and guarding its wiring in `app.js` with `feature()`; `test/flags_test.mjs` checks the three agree.
+Adding a flag means adding it to `flags.json`, marking the feature's elements in `index.html` with `data-feature`, and guarding its wiring in `app.js` with `feature()`; `test/flags_test.mjs` checks the three agree, and names the content flags, which have no elements.
 
 ### Zoom about a point (`zoomAt`)
 

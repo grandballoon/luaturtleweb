@@ -1,0 +1,140 @@
+{
+  "title": "Programming in Lua",
+  "summary": "The Lua language itself, chapter by chapter after Programming in Lua, 4th edition: each short program shows one idea and draws or prints something you can see.",
+  "chapters": [
+    { "number": 1, "dir": "ch01-getting-started", "title": "Getting Started",
+      "summary": "A first program, the types every value can have, and the logical operators.",
+      "programs": [
+        { "file": "factorial", "title": "A first program" },
+        { "file": "types", "title": "Types and values" },
+        { "file": "and-or", "title": "and, or, not" } ] },
+    { "number": 3, "dir": "ch03-numbers", "title": "Numbers",
+      "summary": "Integers and floats, the modulo operator, random numbers and rounding.",
+      "programs": [
+        { "file": "integers-and-floats", "title": "Integers and floats" },
+        { "file": "modulo-clock", "title": "The modulo operator" },
+        { "file": "random-walk", "title": "math.random" },
+        { "file": "rounding", "title": "Rounding" } ] },
+    { "number": 4, "dir": "ch04-strings", "title": "Strings",
+      "summary": "The string library, formatting, long strings, and characters as numbers.",
+      "programs": [
+        { "file": "string-functions", "title": "The string library" },
+        { "file": "string-format", "title": "string.format" },
+        { "file": "long-string-map", "title": "Long strings" },
+        { "file": "caesar-cipher", "title": "string.byte and string.char" } ] },
+    { "number": 5, "dir": "ch05-tables", "title": "Tables",
+      "summary": "Lua's one data structure: records, lists, counters and tables inside tables.",
+      "programs": [
+        { "file": "polygon-from-points", "title": "Table constructors" },
+        { "file": "insert-and-remove", "title": "table.insert and table.remove" },
+        { "file": "letter-count", "title": "Tables as counters" },
+        { "file": "nested-tables", "title": "Tables inside tables" } ] },
+    { "number": 6, "dir": "ch06-functions", "title": "Functions",
+      "summary": "Multiple results, any number of arguments, named arguments and proper tail calls.",
+      "programs": [
+        { "file": "multiple-results", "title": "Multiple results" },
+        { "file": "variadic-polygon", "title": "Variadic functions" },
+        { "file": "named-arguments", "title": "Named arguments" },
+        { "file": "tail-calls", "title": "Proper tail calls" } ] },
+    { "number": 7, "dir": "ch07-the-external-world", "title": "The External World",
+      "summary": "Writing output and reading input, the playground's way.",
+      "programs": [
+        { "file": "print-a-table", "title": "Writing output" },
+        { "file": "read-input", "title": "Reading input" } ] },
+    { "number": 8, "dir": "ch08-filling-some-gaps", "title": "Filling Some Gaps",
+      "summary": "Local variables and blocks, the loops, and goto.",
+      "programs": [
+        { "file": "local-and-blocks", "title": "Local variables and blocks" },
+        { "file": "loops", "title": "while, repeat and numeric for" },
+        { "file": "goto-continue", "title": "goto" } ] },
+    { "number": 9, "dir": "ch09-closures", "title": "Closures",
+      "summary": "Functions are values, and a function keeps the variables around it alive.",
+      "programs": [
+        { "file": "counters", "title": "Closures" },
+        { "file": "derivative", "title": "Functions that make functions" },
+        { "file": "regions", "title": "A taste of functional programming" },
+        { "file": "redefine-forward", "title": "Redefining a function" } ] },
+    { "number": 10, "dir": "ch10-pattern-matching", "title": "Pattern Matching",
+      "summary": "Lua's patterns: finding, matching, capturing and replacing text, and UTF-8.",
+      "programs": [
+        { "file": "command-language", "title": "string.gmatch and captures" },
+        { "file": "l-system", "title": "string.gsub with a table" },
+        { "file": "character-classes", "title": "Character classes" },
+        { "file": "captures", "title": "string.match and captures" },
+        { "file": "utf8", "title": "UTF-8" } ] },
+    { "number": 11, "dir": "ch11-most-frequent-words", "title": "Most Frequent Words",
+      "summary": "Counting words with a table, then sorting them with an order function.",
+      "programs": [
+        { "file": "word-bars", "title": "The most frequent words" } ] },
+    { "number": 12, "dir": "ch12-date-and-time", "title": "Date and Time",
+      "summary": "os.time and os.date: dates as numbers, as tables and as text.",
+      "programs": [
+        { "file": "clock", "title": "os.date with \"*t\"" },
+        { "file": "calendar", "title": "os.time and os.date" } ] },
+    { "number": 13, "dir": "ch13-bits-and-bytes", "title": "Bits and Bytes",
+      "summary": "Bitwise operators, the bits of an integer, and packing values into bytes.",
+      "programs": [
+        { "file": "bitwise-triangle", "title": "Bitwise operators" },
+        { "file": "binary-digits", "title": "Reading the bits of an integer" },
+        { "file": "pack-and-unpack", "title": "string.pack and string.unpack" } ] },
+    { "number": 14, "dir": "ch14-data-structures", "title": "Data Structures",
+      "summary": "Matrices, queues, sets and graphs, all built from tables.",
+      "programs": [
+        { "file": "game-of-life", "title": "Matrices" },
+        { "file": "queue-trail", "title": "Queues" },
+        { "file": "sets", "title": "Sets" },
+        { "file": "graph-search", "title": "Graphs" } ] },
+    { "number": 15, "dir": "ch15-data-files-and-serialization", "title": "Data Files and Serialization",
+      "summary": "Data written as Lua code, and values written out as code that rebuilds them.",
+      "programs": [
+        { "file": "data-file", "title": "Data files" },
+        { "file": "serialize", "title": "Serialization" } ] },
+    { "number": 16, "dir": "ch16-compilation-execution-and-errors", "title": "Compilation, Execution, and Errors",
+      "summary": "Compiling code at run time with load, and raising and catching errors.",
+      "programs": [
+        { "file": "type-a-function", "title": "load" },
+        { "file": "errors", "title": "Errors" } ] },
+    { "number": 17, "dir": "ch17-modules-and-packages", "title": "Modules and Packages",
+      "summary": "A module is a chunk that returns a table, and require runs it once.",
+      "programs": [
+        { "file": "a-module", "title": "Modules" } ] },
+    { "number": 18, "dir": "ch18-iterators-and-the-generic-for", "title": "Iterators and the Generic for",
+      "summary": "Writing iterators, with closures or without, and what the generic for does with them.",
+      "programs": [
+        { "file": "closure-iterator", "title": "Iterators and closures" },
+        { "file": "stateless-iterators", "title": "Stateless iterators and the generic for" },
+        { "file": "sorted-pairs", "title": "Traversing a table in order" } ] },
+    { "number": 20, "dir": "ch20-metatables-and-metamethods", "title": "Metatables and Metamethods",
+      "summary": "A metatable tells Lua what operators, missing fields and new fields mean for a table.",
+      "programs": [
+        { "file": "point-arithmetic", "title": "Arithmetic metamethods" },
+        { "file": "set-operators", "title": "Metamethods for sets" },
+        { "file": "default-values", "title": "__index for default values" },
+        { "file": "proxy-turtle", "title": "Proxies with __index and __newindex" } ] },
+    { "number": 21, "dir": "ch21-object-oriented-programming", "title": "Object-Oriented Programming",
+      "summary": "Objects, classes and inheritance from tables and metatables, and privacy from closures.",
+      "programs": [
+        { "file": "polygon-class", "title": "Classes" },
+        { "file": "inheritance", "title": "Inheritance" },
+        { "file": "privacy", "title": "Privacy" } ] },
+    { "number": 22, "dir": "ch22-the-environment", "title": "The Environment",
+      "summary": "Global variables live in a table, _G, and _ENV says which table a chunk's free names mean.",
+      "programs": [
+        { "file": "global-table", "title": "The global table" },
+        { "file": "strict-globals", "title": "Catching undeclared globals" },
+        { "file": "env", "title": "_ENV" } ] },
+    { "number": 23, "dir": "ch23-garbage", "title": "Garbage",
+      "summary": "The garbage collector, weak tables and finalizers.",
+      "programs": [
+        { "file": "memoize", "title": "Memoizing with a weak table" },
+        { "file": "weak-tables", "title": "The garbage collector" } ] },
+    { "number": 24, "dir": "ch24-coroutines", "title": "Coroutines",
+      "summary": "Functions that pause and resume: generators, pipelines, and drawings that take turns.",
+      "programs": [
+        { "file": "basics", "title": "Coroutine basics" },
+        { "file": "ulam-generator", "title": "Coroutines as generators" },
+        { "file": "permutations", "title": "A recursive generator" },
+        { "file": "pipeline", "title": "Producers, filters and consumers" },
+        { "file": "turtle-scheduler", "title": "Taking turns" } ] }
+  ]
+}
