@@ -26,7 +26,6 @@ end
 
 local function run(host, code)
     local env = host.env()
-    env.assert = assert
     assert(load(code, "user_code", "t", env))()
     return env
 end

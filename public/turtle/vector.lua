@@ -8,8 +8,8 @@
 --   H = H:rotate(angle)          -- (cos A) H + (sin A) Perp(H)
 --   local w = 2 * v - u / 3
 --
--- The sandbox has no setmetatable, so programs can't give their own tables
--- operators; this module is how they get them. A vector is still a plain
+-- Programs get operators on points from this module without writing
+-- their own metatables. A vector is still a plain
 -- array underneath, v[1], v[2], so every command that takes a point as a
 -- table {x, y} takes a 2D vector too: setpos(P), line(P, Q).
 --

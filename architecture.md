@@ -38,10 +38,10 @@ Layer boundaries, top to bottom:
 | Swipe guard | `styles.css`, `swipe-guard.js` | Keeps a sideways two-finger swipe from going back or forward in the browser's history: `overscroll-behavior-x: none` on the root for Chrome, Edge and Firefox; for Safari, a wheel listener every page installs that cancels a mostly sideways scroll when nothing under the pointer can scroll further that way, the decision as pure functions |
 | Preferences | `storage.js` | `localStorage` wrappers that never throw |
 | Worker bridge | `worker.js` | Wasmoon boot (mounting a fixed list of Lua files, which `test/worker_files_test.mjs` checks covers everything `turtle_web.lua` requires), frame protocol, sandbox run, error mapping |
-| Execution host | `turtle/host.lua`, `turtle/random.lua`, `turtle/plane.lua`, `turtle/ui.lua` | Animation pacing, undo orchestration, tracer, API/globals, sandbox env, handlers and the event loop; one instance per program, shared with the LÖVE desktop app; each program's own seeded `math.random`; the coordinate plane the canvas shows, and graph paper and curves drawn on it; the program's controls and what each input event does, as pure functions |
+| Execution host | `turtle/host.lua`, `turtle/sandbox.lua`, `turtle/random.lua`, `turtle/plane.lua`, `turtle/ui.lua` | Animation pacing, undo orchestration, tracer, API/globals, sandbox env (its standard library in `sandbox.lua`), handlers and the event loop; one instance per program, shared with the LÖVE desktop app; each program's own seeded `math.random`; the coordinate plane the canvas shows, and graph paper and curves drawn on it; the program's controls and what each input event does, as pure functions |
 | Web adapter | `turtle/turtle_web.lua` | Holds the worker's current host instance and exposes it as the `_bridge_*` globals `worker.js` calls |
 | Argument checks | `turtle/args.lua` | Validates every public command's arguments; learner-readable errors |
-| Vectors | `turtle/vector.lua` | What `vec(x, y, ...)` returns: an array of numbers with `+ - * /`, `.x .y .z`, `dot`, `cross`, `length`, `unit`, `perp` and `rotate`, since the sandbox has no `setmetatable` for programs to add operators themselves; a 2D vector is a point table, so every command that takes `{x, y}` takes one |
+| Vectors | `turtle/vector.lua` | What `vec(x, y, ...)` returns: an array of numbers with `+ - * /`, `.x .y .z`, `dot`, `cross`, `length`, `unit`, `perp` and `rotate`, so programs get operators on points without writing their own metatables; a 2D vector is a point table, so every command that takes `{x, y}` takes one |
 | Matrices | `turtle/matrix.lua` | What `mat(i, j, ...)` returns: a linear transformation as the list of where each basis vector lands (its columns, as vectors), with `M * v`, `M * N` (composition), `+ - / ^`, `det`, `inverse`, `transpose`, `trace` and `rank`; the operations of "Essence of Linear Algebra", for the linear algebra thread of the curriculum. `python/turtlemath.py` is the Python twin of `vec`, `mat`, `sin` and `cos` (standard library only, columns from 0, `**` for powers), kept answering alike by `test/turtlemath_test.py` |
 | Usage examples | `turtle/examples.lua` | Hardcoded example calls per command, shown when a call is rejected or a command is Cmd/Ctrl+clicked |
 | Reference demos | `turtle/demos.lua` | A demo program per command-reference entry, played in the reference's detail pane |
@@ -197,10 +197,21 @@ A rule only running can check (too many grid lines, a function that returns a st
 
 ### The sandbox environment (`host.env()`)
 
-User code is loaded with `load(code, "user_code", "t", env)` where `env` is a fresh table
-exposing a whitelisted Lua stdlib subset (`math`, `string`, `table`, `pairs`, `pcall`, …) and
-the full turtle API — but not `require`, `io`, `os`, `debug`, or the module internals. Built
-fresh per Run, so nothing leaks between runs.
+User code is loaded with `load(code, "user_code", "t", env)` where `env` is a fresh table holding the standard library a program needs to learn the language, from `sandbox.lua`, and the full turtle API.
+That library has metatables, coroutines, `load` (text only), the raw functions, `next`, `assert`, `xpcall`, `utf8`, `_G`, and `os.time`, `os.date` and `os.difftime`.
+It leaves out `require`, `io`, `debug`, `string.dump`, the rest of `os`, and `collectgarbage`'s tuning options, none of which a program can use without reaching past itself.
+The program's `os.time()` and `os.date()` read the moment the run began, recorded as `host.time` beside `host.seed`, so a run can still be repeated exactly (`spec-love-port.md`, Determinism).
+Built fresh per Run, so nothing leaks between runs.
+
+The Lua VM outlives each program, so `sandbox.lua` keeps three boundaries:
+
+- `string`, `table`, `math`, `os` and `utf8` are copies, so a program may replace their functions.
+- `getmetatable` shows only metatables the program set (and the env's own); the host's, such as a vector's or a string's, read as `"locked by Lua Turtle"`, and `setmetatable` refuses to replace them.
+- `coroutine` is a layer over the real one.
+  The desktop app runs the whole program in a coroutine and yields it after each frame, so a program's own yields carry a private tag, and `resume` passes any untagged yield (the host's) on up before resuming the program's coroutine again.
+  On the web, Lua 5.4 keeps one instruction hook per coroutine, so `turtle_web.lua` copies the main thread's hook onto each new coroutine (`opts.on_coroutine`) and Stop still reaches code inside one.
+
+`pcall`, `xpcall` and `coroutine.resume` re-raise any error `opts.fatal` names, which `turtle_web.lua` sets to Stop and the infinite-loop guard, so a program can't catch either and keep running.
 
 The env's `math` is a copy whose `random` and `randomseed` belong to the instance (`random.lua`), seeded from `opts.seed` (or the clock) and recorded as `host.seed`.
 Lua's own generator is one per VM and differs between Lua 5.4 and LuaJIT; this one gives each program its own sequence, identical on the web and the desktop for the same seed, so a run can be reproduced exactly.

@@ -48,6 +48,7 @@ local colors   = require("turtle.colors")
 local Vector   = require("turtle.vector")
 local Matrix   = require("turtle.matrix")
 local degrees  = require("turtle.degrees")
+local Sandbox  = require("turtle.sandbox")
 
 local Host = {}
 
@@ -164,6 +165,9 @@ end
 --   seed           the seed of this instance's math.random; chosen if
 --                  omitted, and kept as instance.seed so a run can be
 --                  reproduced
+--   time           the moment the program's os.time() and os.date()
+--                  report, in seconds; now if omitted, and kept as
+--                  instance.time, for the same reason
 --   commands       commands the shell adds to the built-in ones:
 --                  { turtle = { name = { check, run(c, ...), draws } },
 --                    screen = { name = { check, run(...) } } }, shaped like
@@ -180,6 +184,11 @@ end
 --                  input event through instance.input(), then returns
 --                  true; false ends the loop. Without it, a program's
 --                  handlers never run and its controls never move.
+--   fatal          function(err) → boolean: an error the program may not
+--                  catch with pcall, xpcall or coroutine.resume (the
+--                  shell's Stop and its infinite-loop guard)
+--   on_coroutine   function(co), called for each coroutine the program
+--                  creates (the web copies its instruction hook onto it)
 ----------------------------------------------------------------
 
 -- Default ink (pen + fill) and paper (background), as color names.
@@ -234,6 +243,7 @@ function Host.new(opts)
     local current_graph = Plane.on_canvas(plane, W, H)
 
     self.seed = opts.seed or os.time()
+    self.time = opts.time or os.time()
     local random, randomseed = Random.new(self.seed)
 
     ----------------------------------------------------------------
@@ -942,37 +952,32 @@ function Host.new(opts)
     -- What the shell reads.
     ----------------------------------------------------------------
 
-    -- A fresh sandbox env for user code: a whitelisted Lua stdlib subset
-    -- and every command and alias as a global. Its math is a copy whose
-    -- random and randomseed are this instance's own (see random.lua).
+    -- A fresh sandbox env for user code: the standard library a program
+    -- may use (sandbox.lua) and every command and alias as a global. Its
+    -- math is a copy whose random and randomseed are this instance's own
+    -- (see random.lua).
     function self.env()
         local env_math = {}
         for k, v in pairs(math) do env_math[k] = v end
         env_math.random, env_math.randomseed = random, randomseed
 
-        local env = {
-            math     = env_math,
-            ipairs   = ipairs,
-            pairs    = pairs,
-            tostring = tostring,
-            tonumber = tonumber,
-            print    = opts.print or print,
-            type     = type,
-            string   = string,
-            table    = table,
-            pcall    = pcall,
-            error    = error,
-            select   = select,
-            unpack   = unpack,
-        }
-        for name, fn in pairs(api) do env[name] = fn end
         -- A desktop-only command this host doesn't have (a program brought
         -- over from the desktop app) says so instead of being a nil global.
-        return setmetatable(env, { __index = function(_, name)
+        local env = setmetatable({}, { __index = function(_, name)
             if Host.DESKTOP_ONLY[name] then
                 error(name .. " works only in the Lua Turtle desktop app", 2)
             end
         end })
+        local stdlib = Sandbox.stdlib(env, {
+            math = env_math,
+            print = opts.print or print,
+            now = self.time,
+            fatal = opts.fatal,
+            on_coroutine = opts.on_coroutine,
+        })
+        for name, value in pairs(stdlib) do env[name] = value end
+        for name, fn in pairs(api) do env[name] = fn end
+        return env
     end
 
     function self.screen() return screen end

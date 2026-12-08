@@ -33,14 +33,35 @@ local function wait_input()
     return false
 end
 
+-- The errors worker.js raises to end a run: Stop (from its instruction
+-- hook, or thrown from JS while a frame posts) and the infinite-loop guard.
+-- A program's pcall, xpcall or coroutine.resume must not catch them.
+-- Errors thrown from JS arrive as JS objects, so they are read as text.
+local function fatal(err)
+    local ok, text = pcall(tostring, err)
+    if not ok then return false end
+    return text:find("__STOPPED__", 1, true) ~= nil
+        or text:find("Possible infinite loop", 1, true) ~= nil
+end
+
+-- Lua 5.4 keeps one hook per coroutine, so each coroutine a program makes
+-- gets the instruction hook of the thread that made it (worker.js sets it
+-- on the main thread), and Stop and the loop guard reach code inside it.
+local function on_coroutine(co)
+    local hook, mask, count = debug.gethook()
+    if type(hook) == "function" then debug.sethook(co, hook, mask, count) end
+end
+
 -- Hard reset: a new host instance, so nothing leaks between runs.
 -- Called by worker.js before running new user code.
 function _bridge_hard_reset()
     host = Host.new({
-        width      = _canvas_width,
-        height     = _canvas_height,
-        post_frame = post_frame,
-        wait_input = wait_input,
+        width        = _canvas_width,
+        height       = _canvas_height,
+        post_frame   = post_frame,
+        wait_input   = wait_input,
+        fatal        = fatal,
+        on_coroutine = on_coroutine,
     })
     Host.forget_failure()
 end

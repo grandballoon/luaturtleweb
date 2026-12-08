@@ -111,6 +111,7 @@ async function initLua() {
         'turtle/degrees.lua',
         'turtle/vector.lua',
         'turtle/matrix.lua',
+        'turtle/sandbox.lua',
         'turtle/host.lua',
         'turtle/turtle_web.lua',
     ];

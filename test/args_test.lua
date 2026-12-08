@@ -23,20 +23,18 @@ local function test(name, fn)
 end
 
 -- Runs Lua source the way worker.js does: in a fresh env, as chunk "user_code".
--- The sandbox has no assert(), so tests get one.
 local function run(code)
     local env = _turtle_make_env()
-    env.assert = assert
     local chunk = assert(load(code, "user_code", "t", env))
     return pcall(chunk)
 end
 
--- The Lua stdlib names in the sandbox env; every other name is a turtle command.
-local STDLIB = {
-    math = true, ipairs = true, pairs = true, tostring = true, tonumber = true,
-    print = true, type = true, string = true, table = true, pcall = true,
-    error = true, select = true, unpack = true,
-}
+-- The standard library's names in the env (sandbox.lua); every other name
+-- is a turtle command.
+local STDLIB = {}
+for name in pairs(require("turtle.sandbox").stdlib({}, { math = {}, print = print })) do
+    STDLIB[name] = true
+end
 
 local function expect_ok(code)
     local ok, err = run(code)
