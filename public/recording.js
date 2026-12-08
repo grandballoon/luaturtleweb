@@ -1,7 +1,9 @@
 // recording.js
 // Pure functions over a recorded program: the frames worker.js's "record"
-// collects, each {segments, turtles, bgcolor, prints, work, delay}.
-// Frame 0 is the blank canvas the program starts from.
+// collects, each {reset, segments, turtles, bgcolor, prints, work, delay}.
+// Frame 0 is the blank canvas the program starts from. A frame's segments
+// are only those drawn since the frame before, unless it is a reset, so
+// frames are shown by applying them in order (framesToShow).
 //
 // Used by command-preview.js, which plays a recording in the command
 // reference, and by the library's preview recorder (dev/library-recorder/),
@@ -78,6 +80,24 @@ export function frameAt(times, t) {
     let index = times.length - 1;
     while (index > 0 && times[index] > t) index--;
     return index;
+}
+
+// The frames to apply, in order, to go from showing frame shown (-1 for
+// none) to showing frame index. A frame carries only what changed since the
+// one before it, unless it is a reset, which carries everything (see
+// worker.js's "frame"), so frames apply in order, each once: forward from
+// the one after shown, or, going back, from the start. Either way, from the
+// last reset on the way, since it replaces what came before it. Frame 0 is
+// always a reset.
+export function framesToShow(frames, shown, index) {
+    if (index === shown) return [];
+    let start = index > shown ? shown + 1 : 0;
+    for (let i = index; i > start; i--) {
+        if (frames[i].reset) { start = i; break; }
+    }
+    const indices = [];
+    for (let i = start; i <= index; i++) indices.push(i);
+    return indices;
 }
 
 // The view that centers bounds in a width × height canvas, keeping margin

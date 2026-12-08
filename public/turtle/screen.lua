@@ -28,6 +28,15 @@
 --
 --   screen._cleared_stamps    — set: stamp_id → true
 --   screen._next_stamp_id     — global counter for unique stamp IDs
+--   screen._last_clear        — turtle_id → log index of its latest clear
+--   screen._live_from         — no log entry before this index is visible
+--
+-- A clear hides its turtle's entries before it for good: clear() empties
+-- that turtle's undo history, and nothing removes a clear from the log. So
+-- _append keeps each turtle's latest clear and the first entry no clear
+-- has hidden, and the clear filter scans the log from there. A program
+-- that clears and redraws every frame (a game loop) then pays for what it
+-- shows, not for everything it has ever drawn.
 
 local Screen = {}
 Screen.__index = Screen
@@ -54,7 +63,15 @@ function Screen.new()
     self.turtles         = {}            -- ordered registry of Core instances
     self._cleared_stamps = {}            -- set: stamp_id → true
     self._next_stamp_id  = 1            -- global stamp ID counter
+    self._last_clear     = {}           -- turtle_id → log index of its latest clear
+    self._live_from      = 1            -- first log index a clear hasn't hidden
     return self
+end
+
+-- Whether a clear has hidden log entry i for good.
+function Screen:_cleared(i)
+    local boundary = self._last_clear[self.segments[i].turtle_id]
+    return boundary ~= nil and i <= boundary
 end
 
 -- Append a segment entry to the log.
@@ -64,6 +81,13 @@ function Screen:_append(entry)
     local idx = #self.segments + 1
     entry._log_index = idx
     table.insert(self.segments, entry)
+    if entry.type == "clear" then
+        self._last_clear[entry.turtle_id] = idx
+        -- Each entry is passed over once, so this costs O(1) per entry.
+        while self._live_from <= idx and self:_cleared(self._live_from) do
+            self._live_from = self._live_from + 1
+        end
+    end
     return idx
 end
 
@@ -97,23 +121,14 @@ end
 ----------------------------------------------------------------
 
 -- Filter 1: per-turtle clear boundaries.
--- For each turtle, find its most recent {type="clear"} entry.
--- Discard that turtle's segments at or before the boundary.
--- Other turtles' segments are unaffected.
+-- Discard each turtle's segments at or before its most recent
+-- {type="clear"} entry. Other turtles' segments are unaffected.
+-- Scans from the first entry no clear has hidden (see _append).
 function Screen:_segments_after_clears()
-    -- Build per-turtle clear boundary: turtle_id → log index of most recent clear
-    local last_clear = {}
-    for i, seg in ipairs(self.segments) do
-        if seg.type == "clear" then
-            last_clear[seg.turtle_id] = i
-        end
-    end
-
     local results = {}
-    for i, seg in ipairs(self.segments) do
-        local boundary = last_clear[seg.turtle_id]
-        if boundary == nil or i > boundary then
-            table.insert(results, seg)
+    for i = self._live_from, #self.segments do
+        if not self:_cleared(i) then
+            results[#results + 1] = self.segments[i]
         end
     end
     return results

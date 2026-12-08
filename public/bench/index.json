@@ -15,6 +15,9 @@
     "id": "instant20k", "file": "programs/instant20k.lua", "title": "20,000 segments at once", "tags": ["append-only"]
   },
   {
+    "id": "batch50k", "file": "programs/batch50k.lua", "title": "50,000 strokes batched past the loop guard", "tags": ["append-only"]
+  },
+  {
     "id": "filled-star", "file": "programs/filled-star.lua", "title": "Fill drawn after strokes", "tags": ["append-only"]
   },
   {
@@ -25,6 +28,9 @@
   },
   {
     "id": "clear-loop", "file": "programs/clear-loop.lua", "title": "Clear and update each step", "tags": ["resets"]
+  },
+  {
+    "id": "game-loop", "file": "programs/game-loop.lua", "title": "300 balls cleared and redrawn every frame", "tags": ["resets"]
   },
   {
     "id": "multi-turtle", "file": "programs/multi-turtle.lua", "title": "Three turtles interleaved", "tags": ["append-only"]

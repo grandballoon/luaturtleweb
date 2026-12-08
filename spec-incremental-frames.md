@@ -1,6 +1,11 @@
 # Spec: incremental frames
 
-Status: proposed, 2026-09-27.
+Status: implemented, 2026-12-07 (proposed 2026-09-27).
+As built, the tracker is a pure function, `Frames.take(prev, screen, plane)`, whose state `turtle_web.lua` keeps, so `host.lua` and the desktop app are unchanged apart from `host.plane()` and `host.project()`.
+It also resets when the plane table changes, since `setworldcoordinates` and `graph` reproject everything already drawn.
+The renderer's `applyFrame(frame)` only updates its layers; callers composite with `composite()` or `requestComposite()`.
+Recorded playback that seeks uses `recording.js`'s `framesToShow`.
+See the "Incremental frames" section of `architecture.md`.
 Companion: [spec-perf-tooling.md](spec-perf-tooling.md), which provides the benchmark this fix is measured with.
 Land the tooling's first phase before this fix, so the baseline is recorded on the current code.
 

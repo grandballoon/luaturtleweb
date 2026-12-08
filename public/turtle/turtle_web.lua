@@ -17,9 +17,11 @@
 -- worker.js sets _canvas_width/_canvas_height before each run, and overrides
 -- the global print to buffer output; both are read when a run starts.
 
-local Host = require("turtle.host")
+local Host   = require("turtle.host")
+local Frames = require("turtle.frames")
 
 local host
+local frame_state   -- what the last frame taken saw (turtle/frames.lua)
 
 local function post_frame(delay_ms)
     if type(_bridge_post_frame) == "function" then _bridge_post_frame(delay_ms) end
@@ -63,6 +65,7 @@ function _bridge_hard_reset()
         fatal        = fatal,
         on_coroutine = on_coroutine,
     })
+    frame_state = nil
     Host.forget_failure()
 end
 
@@ -72,7 +75,15 @@ function _turtle_make_env()
     return host.env()
 end
 
-function _bridge_get_visible_segments() return host.visible_segments() end
+-- The next frame's segments, in pixels: those added since the last frame
+-- taken (reset false), or the whole visible list (reset true), for the
+-- renderer to append or to start over from (turtle/frames.lua).
+function _bridge_take_frame()
+    local reset, segments
+    reset, segments, frame_state = Frames.take(frame_state, host.screen(), host.plane())
+    return { reset = reset, segments = host.project(segments) }
+end
+
 function _bridge_get_turtle_states()    return host.turtle_states() end
 function _bridge_get_bgcolor()          return host.bgcolor() end
 

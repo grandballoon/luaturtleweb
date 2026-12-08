@@ -1,13 +1,22 @@
 // renderer.js
 // Main thread Canvas2D renderer for Lua Turtle web.
-// Owns: canvas element, offscreen commit canvas, coordinate transform,
-//       viewport (zoom/pan), grid, turtle head drawing.
+// Owns: canvas element, offscreen layers of committed drawing, coordinate
+//       transform, viewport (zoom/pan), grid, turtle head drawing.
 //
 // Used by app.js: construct once with the canvas element, then call
-// renderer.applyFrame(segments, turtles, bgcolor) on each worker "frame"
-// message, and renderer.applyUI(ui) on each "ui" message (the program's
+// renderer.applyFrame(frame) on each worker "frame" message, in order, then
+// renderer.requestComposite() (or composite(), to show it at once), and
+// renderer.applyUI(ui) on each "ui" message (the program's
 // controls, drawn over everything by ui-renderer.js). canvas-view.js drives
 // the viewport (zoom/pan/grid).
+//
+// A frame carries either the segments drawn since the frame before (reset
+// false), which are drawn over what the layers hold, or every visible
+// segment (reset true), which replace it (turtle/frames.lua). Fills always
+// sit behind lines, dots, text and stamps, so they get a layer of their
+// own: the fill layer, then the ink layer, are composited over the
+// background. The layers are redrawn from the whole list only on a reset
+// or when the viewport changes.
 //
 // Lua sequences arrive from Wasmoon as 0-based JS arrays, except that an
 // empty Lua table arrives as {} — hence the items() helper below.
@@ -24,8 +33,8 @@ export class Renderer {
     constructor(canvasEl) {
         this.canvas      = canvasEl;
         this.ctx         = canvasEl.getContext('2d');
-        this.commitCanvas = null;
-        this.commitCtx   = null;
+        this.fillLayer   = null;   // committed fills: {canvas, ctx}
+        this.inkLayer    = null;   // committed lines, dots, text and stamps
 
         // Viewport
         this.viewScale   = 1;
@@ -36,17 +45,19 @@ export class Renderer {
         this.ZOOM_STEP   = 1.15;
 
         this.gridVisible = false;
-        this._redrawRaf  = 0;
+        this._raf        = 0;
+        this._rafRedraws = false;  // whether the pending rAF redraws the layers too
 
-        // Latest data from worker (used for export). Before the first frame
-        // this is the default paper set in turtle_web.lua: white.
+        // What the canvas shows, as the frames so far add up to (used for
+        // redraws and export). Before the first frame the paper is the
+        // default set in turtle_web.lua: white.
         this._lastBgColor  = [1, 1, 1, 1];
         this._lastTurtles  = [];
         this._lastSegments = [];
         this._lastUI       = null;    // the program's controls (turtle/ui.lua's layout)
         this._uiActive     = false;   // whether the program still listens to them
 
-        this._initCommitCanvas();
+        this._initLayers();
     }
 
     // ---- Coordinate transform ----
@@ -86,15 +97,21 @@ export class Renderer {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5;
     }
 
-    // ---- Commit canvas ----
+    // ---- Layers ----
 
-    _initCommitCanvas() {
-        const dpr = window.devicePixelRatio || 1;
-        this.commitCanvas = document.createElement('canvas');
-        this.commitCanvas.width  = this.canvas.width;
-        this.commitCanvas.height = this.canvas.height;
-        this.commitCtx = this.commitCanvas.getContext('2d');
-        this.commitCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    _initLayers() {
+        this.fillLayer = this._newLayer();
+        this.inkLayer  = this._newLayer();
+    }
+
+    _newLayer() {
+        const dpr    = window.devicePixelRatio || 1;
+        const canvas = document.createElement('canvas');
+        canvas.width  = this.canvas.width;
+        canvas.height = this.canvas.height;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { canvas, ctx };
     }
 
     resize() {
@@ -110,80 +127,105 @@ export class Renderer {
         this.canvas.style.height = h + 'px';
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        this._initCommitCanvas();
+        this._initLayers();
         this.redraw();
     }
 
     // ---- Apply a frame from the worker ----
-    // Redraws the full commit canvas from the visible segment list,
-    // then composites with turtle heads.
 
-    // A recorded frame also carries the controls as they were then (ui);
-    // a live one leaves them to applyUI().
-    applyFrame(segments, turtles, bgcolor, ui) {
-        this._lastBgColor  = bgcolor  || this._lastBgColor;
-        this._lastTurtles  = turtles  || [];
-        this._lastSegments = segments || [];
-        if (ui !== undefined) {
-            this._lastUI   = ui;
+    // frame is {reset, segments, turtles, bgcolor}, and a recorded frame
+    // also carries the controls as they were then (ui); a live one leaves
+    // them to applyUI(). Frames must come in order, each once. The canvas
+    // shows the result after composite() or requestComposite(), so a burst
+    // of frames can composite once.
+    applyFrame(frame) {
+        const segments = items(frame.segments);
+        this._lastBgColor = frame.bgcolor || this._lastBgColor;
+        this._lastTurtles = frame.turtles || [];
+        if (frame.ui !== undefined) {
+            this._lastUI   = frame.ui;
             this._uiActive = true;
         }
 
-        this.redraw();
+        if (frame.reset) {
+            this._lastSegments = segments.slice();
+            this._redrawLayers();
+        } else {
+            for (const seg of segments) this._lastSegments.push(seg);
+            this._drawOnLayers(segments);
+        }
     }
 
     // The running program's controls (null for none). Changes come as fast
-    // as the pointer moves, so they redraw once per display frame.
+    // as the pointer moves, so they composite once per display frame.
     applyUI(ui) {
         this._lastUI   = ui;
         this._uiActive = true;
-        this.requestRedraw();
+        this.requestComposite();
     }
 
     // The run stopped listening: its controls stay, faded.
     deactivateUI() {
         if (!this._uiActive) return;
         this._uiActive = false;
-        this.requestRedraw();
+        this.requestComposite();
     }
 
+    // Redraws the layers from every segment (after the viewport changed),
+    // then the canvas.
     redraw() {
+        this._redrawLayers();
+        this.composite();
+    }
+
+    // The background, grid, layers, turtle heads and controls, onto the canvas.
+    composite() {
         const dpr = window.devicePixelRatio || 1;
-        this._redrawAllSegments(this._lastSegments);
         this._composite(this.ctx, this.canvas.width / dpr, this.canvas.height / dpr,
                         this.gridVisible);
     }
 
     // Coalesce viewport-driven redraws (wheel, drag, pinch) to one per frame.
     requestRedraw() {
-        if (this._redrawRaf) return;
-        this._redrawRaf = requestAnimationFrame(() => {
-            this._redrawRaf = 0;
-            this.redraw();
+        this._rafRedraws = true;
+        this._requestFrame();
+    }
+
+    // Coalesce composites of live frames to one per display frame.
+    requestComposite() {
+        this._requestFrame();
+    }
+
+    _requestFrame() {
+        if (this._raf) return;
+        this._raf = requestAnimationFrame(() => {
+            const redraws = this._rafRedraws;
+            this._raf = 0;
+            this._rafRedraws = false;
+            if (redraws) this.redraw();
+            else this.composite();
         });
     }
 
-    _redrawAllSegments(segments) {
+    _redrawLayers() {
         const dpr = window.devicePixelRatio || 1;
-        const w   = this.commitCanvas.width  / dpr;
-        const h   = this.commitCanvas.height / dpr;
-        this.commitCtx.clearRect(0, 0, w, h);
-
-        const segs = items(segments);
-
-        // Draw fills first (behind lines)
-        for (const seg of segs) {
-            if (seg && seg.type === 'fill') this._drawFill(seg);
+        for (const { canvas, ctx } of [this.fillLayer, this.inkLayer]) {
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
         }
-        // Then lines, dots, text, stamps
-        for (const seg of segs) {
-            if (!seg || seg.type === 'fill' || seg.type === 'clear') continue;
-            this._drawSegment(seg);
+        this._drawOnLayers(this._lastSegments);
+    }
+
+    // Draws segments over what the layers hold: fills on the fill layer,
+    // the rest on the ink layer.
+    _drawOnLayers(segments) {
+        for (const seg of segments) {
+            if (!seg || seg.type === 'clear') continue;
+            if (seg.type === 'fill') this._drawFill(this.fillLayer.ctx, seg);
+            else this._drawSegment(this.inkLayer.ctx, seg);
         }
     }
 
-    _drawSegment(seg) {
-        const cc = this.commitCtx;
+    _drawSegment(cc, seg) {
         if (seg.type === 'line') {
             const c = seg.color;
             cc.beginPath();
@@ -220,8 +262,7 @@ export class Renderer {
         }
     }
 
-    _drawFill(seg) {
-        const cc       = this.commitCtx;
+    _drawFill(cc, seg) {
         const vertices = items(seg.vertices);
         const c        = seg.color;
         if (vertices.length < 3) return;
@@ -241,7 +282,7 @@ export class Renderer {
         cc.restore();
     }
 
-    // Background, optional grid, committed drawing, then turtle heads.
+    // Background, optional grid, committed fills and ink, then turtle heads.
     // Shared by the live view and PNG export so the two cannot drift apart.
     _composite(ctx, w, h, withGrid) {
         const bg = this._lastBgColor;
@@ -250,7 +291,8 @@ export class Renderer {
 
         if (withGrid) this._drawGrid(ctx, w, h);
 
-        if (this.commitCanvas) ctx.drawImage(this.commitCanvas, 0, 0, w, h);
+        ctx.drawImage(this.fillLayer.canvas, 0, 0, w, h);
+        ctx.drawImage(this.inkLayer.canvas, 0, 0, w, h);
 
         for (const t of items(this._lastTurtles)) {
             if (t && t.visible) this._drawTurtleHead(ctx, t.x, t.y, t.angle);

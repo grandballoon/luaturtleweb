@@ -155,12 +155,17 @@ async function main() {
     let runId = 0;
     const reports = [];
     console.log('program          frames resets  logged        sent    ampl.   MB sent  wall s  overhead');
-    for (const program of selected) {
-        const report = await benchProgram(worker, program, build, () => ++runId);
-        reports.push(report);
-        printRow(report);
+    try {
+        for (const program of selected) {
+            const report = await benchProgram(worker, program, build, () => ++runId);
+            reports.push(report);
+            printRow(report);
+        }
+    } finally {
+        // A program that fails would otherwise leave the worker keeping
+        // the process alive.
+        await worker.terminate();
     }
-    await worker.terminate();
 
     mkdirSync(RESULTS_DIR, { recursive: true });
     const date = new Date().toISOString().slice(0, 10);

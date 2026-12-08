@@ -983,9 +983,14 @@ function Host.new(opts)
     function self.screen() return screen end
     function self.default_turtle() return core end
 
+    -- The plane the canvas shows now (see plane.lua), and segments from the
+    -- log projected through it to pixels.
+    function self.plane() return plane end
+    function self.project(segments) return Plane.project(plane, segments, W, H) end
+
     -- The visible segments, in pixels.
     function self.visible_segments()
-        return Plane.project(plane, screen:visible_segments(), W, H)
+        return self.project(screen:visible_segments())
     end
 
     -- All turtle head states (position, heading, visible, pen up or down,

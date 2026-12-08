@@ -10,7 +10,7 @@ Main thread (app.js)                         Web Worker (worker.js)
 ┌──────────────────────────┐   postMessage   ┌───────────────────────────────┐
 │ CodeMirror editor        │ ──── run ─────► │ Wasmoon (Lua 5.4 in WASM)     │
 │ Renderer (renderer.js)   │ ◄─── frame ──── │  turtle_web.lua → host.lua    │
-│ Canvas2D + commit canvas │                 │   ├─ core.lua  (state machine)│
+│ Canvas2D + ink layers    │                 │   ├─ core.lua  (state machine)│
 │                          │  SharedArray-   │   └─ screen.lua (segment log) │
 │ Atomics.notify ──────────┼──── Buffer ────►│  Atomics.wait (blocks worker) │
 └──────────────────────────┘                 └───────────────────────────────┘
@@ -39,7 +39,7 @@ Layer boundaries, top to bottom:
 | Preferences | `storage.js` | `localStorage` wrappers that never throw |
 | Worker bridge | `worker.js` | Wasmoon boot (mounting a fixed list of Lua files, which `test/worker_files_test.mjs` checks covers everything `turtle_web.lua` requires), frame protocol, sandbox run, error mapping |
 | Execution host | `turtle/host.lua`, `turtle/sandbox.lua`, `turtle/random.lua`, `turtle/plane.lua`, `turtle/ui.lua` | Animation pacing, undo orchestration, tracer, API/globals, sandbox env (its standard library in `sandbox.lua`), handlers and the event loop; one instance per program, shared with the LÖVE desktop app; each program's own seeded `math.random`; the coordinate plane the canvas shows, and graph paper and curves drawn on it; the program's controls and what each input event does, as pure functions |
-| Web adapter | `turtle/turtle_web.lua` | Holds the worker's current host instance and exposes it as the `_bridge_*` globals `worker.js` calls |
+| Web adapter | `turtle/turtle_web.lua`, `turtle/frames.lua` | Holds the worker's current host instance and exposes it as the `_bridge_*` globals `worker.js` calls; each frame's segments are only those added since the frame before, or everything on a reset, decided by a pure function (`frames.lua`) |
 | Argument checks | `turtle/args.lua` | Validates every public command's arguments; learner-readable errors |
 | Vectors | `turtle/vector.lua` | What `vec(x, y, ...)` returns: an array of numbers with `+ - * /`, `.x .y .z`, `dot`, `cross`, `length`, `unit`, `perp` and `rotate`, so programs get operators on points without writing their own metatables; a 2D vector is a point table, so every command that takes `{x, y}` takes one |
 | Matrices | `turtle/matrix.lua` | What `mat(i, j, ...)` returns: a linear transformation as the list of where each basis vector lands (its columns, as vectors), with `M * v`, `M * N` (composition), `+ - / ^`, `det`, `inverse`, `transpose`, `trace` and `rank`; the operations of "Essence of Linear Algebra", for the linear algebra thread of the curriculum. `python/turtlemath.py` is the Python twin of `vec`, `mat`, `sin` and `cos` (standard library only, columns from 0, `**` for powers), kept answering alike by `test/turtlemath_test.py` |
@@ -139,10 +139,17 @@ uses shared memory.
 
 ### Renderer structures (`renderer.js`)
 
-- **Commit canvas** — an offscreen canvas holding all committed segments. Each frame redraws
-  it in full from the visible segment list, then composites it over the background/grid and
-  draws live turtle heads on top. Separating "durable ink" from "overlay" keeps turtle heads
-  and the grid from smearing into the drawing, and makes PNG export trivial.
+- **Fill and ink layers** — two offscreen canvases holding the committed segments: fills on
+  one, lines, dots, text and stamps on the other, so strokes always sit on top of fills.
+  A frame normally carries only the segments drawn since the frame before, which are drawn
+  over the layers; a reset frame carries every visible segment, and the layers are redrawn
+  from it (see "Incremental frames" below). The renderer keeps the whole list, so a zoom,
+  pan or resize redraws the layers from it.
+  Compositing paints the background and grid, then the fill and ink layers, then live turtle
+  heads and the program's controls. Live frames composite once per display frame
+  (`requestComposite`); recorded playback composites at once. Separating "durable ink" from
+  "overlay" keeps turtle heads and the grid from smearing into the drawing, and makes PNG
+  export trivial.
 - **Viewport** — `viewScale` + `viewCenterX/Y` in turtle coordinates, with zoom clamped to
   [0.05, 20]. All drawing goes through `screenX/screenY`, which fold in the viewport and the
   turtle→screen transform (`screen_x = w/2 + (tx − cx)·s`, `screen_y = h/2 − (ty − cy)·s`).
@@ -231,8 +238,9 @@ The module-level globals, each `Turtle()`'s method table, and the sandbox env ar
 The WebTigerPython pattern. Each animation substep in the worker:
 
 1. Lua calls the JS global `_bridge_post_frame(delayMs)`.
-2. JS pulls the current visible segments, turtle head states, bgcolor, and buffered `print`
-   output from the Lua VM and `postMessage`s a `frame` to the main thread.
+2. JS pulls the segments drawn since the last frame (or, on a reset, every visible segment),
+   turtle head states, bgcolor, and buffered `print` output from the Lua VM and
+   `postMessage`s a `frame` to the main thread.
 3. JS calls `Atomics.wait(sab, 0, 0)` — **the worker (and the user's Lua program) blocks**.
 4. The main thread's `onmessage` renders the frame, then stores 1 into `sab[0]` and notifies.
 5. The worker wakes, resets the ack, sleeps `delayMs` (speed-based pacing, implemented as an
@@ -249,15 +257,46 @@ COOP/COEP headers in `_headers` (SharedArrayBuffer is unavailable without them).
 The projection from the append-only log to "what should be on screen," composed of three
 independently testable filters:
 
-1. **`_segments_after_clears`** — scan the log for each turtle's most recent `clear` marker,
-   then drop that turtle's segments at or before its boundary. One turtle's `clear()` never
-   touches another turtle's ink, even when interleaved.
+1. **`_segments_after_clears`** — drop each turtle's segments at or before its most recent
+   `clear` marker. One turtle's `clear()` never touches another turtle's ink, even when
+   interleaved. A clear hides what came before it for good (it empties that turtle's undo
+   history), so `_append` keeps each turtle's latest clear and the first entry no clear has
+   hidden, and the filter scans from there: a game loop that clears and redraws every frame
+   pays for what it shows, not for everything it has ever drawn.
 2. **`_filter_cleared_stamps`** — drop `stamp` segments whose `id` is in the cleared-stamps set.
 3. **`_filter_undo_hidden`** — union every turtle's `_hidden_indices` and drop segments whose
    `_log_index` is in it.
 
-The renderer then makes one more ordering pass: all `fill` polygons are painted first, then
-lines/dots/text/stamps, so strokes always sit on top of fills.
+The renderer then keeps fills on a layer behind lines/dots/text/stamps, so strokes always
+sit on top of fills.
+
+### Incremental frames (`turtle/frames.lua`)
+
+Sending the whole visible list every frame makes a run's cost grow with the square of what
+it draws, and reading segments out of Lua dominated it.
+So a frame carries only what changed: `Frames.take(prev, screen, plane)` is a pure function
+from the state the last frame saw to `reset`, the frame's segments, and the next state.
+`turtle_web.lua` keeps that state per host and projects the segments through the plane
+(`_bridge_take_frame`).
+
+The log only grows, so while nothing changes what the three filters hide among entries
+already sent, a frame is the new entries that pass them, and the renderer appends it.
+Anything else is a reset, which carries the whole visible list:
+the first frame; a different log or plane table (`setworldcoordinates` and `graph` replace
+the plane, which reprojects everything); a different cleared-stamp set or a different size
+of it (undo restores a copy; `clearstamp` adds to it); a turtle's hidden-index set replaced
+or resized (`clear`, `reset` and undo), or a new turtle starting with a non-empty one; and a
+new `clear` entry.
+The rules overlap (every undo also restores the cleared-stamp set), which is fine: a reset
+is always correct, only slower.
+`test/frames_test.lua` checks, after every frame of scripted and fuzzed programs, that a
+renderer applying the frames holds exactly `host.visible_segments()`, and that append-only
+programs send each segment once after a single reset.
+
+Frames apply in order, each once.
+Recorded playback that seeks (the command reference's loop, the library's video recorder)
+uses `recording.js`'s `framesToShow`, which replays from the last reset on the way, going
+back to the start when it seeks backwards.
 
 ### Undo (snapshot + index marking)
 
@@ -298,7 +337,8 @@ finishes, `worker.js` posts a final frame **unless** `tracer(0)` is active — u
 Before running user code, the worker installs a `debug.sethook` count hook (every 1000 VM
 instructions) that errors out past 50M instructions without a frame — turning infinite loops into a
 catchable error instead of a dead worker.
-The count restarts at every frame and every input the event loop receives, so a program that keeps drawing or answering clicks runs as long as the learner lets it, while a loop that never draws is still stopped. Stop works even mid-`Atomics.wait` because the main
+The count restarts at every frame and every input the event loop receives, so a program that keeps drawing or answering clicks runs as long as the learner lets it, while a loop that never draws is still stopped.
+Drawing under `tracer(0)` posts no frames, so when the count reaches the limit the hook also checks whether the segment log has grown since it last did, and if so starts the count over: a batch of 50,000 strokes before one `update()` is drawing, not a runaway loop. Stop works even mid-`Atomics.wait` because the main
 thread both sets the stop flag and notifies the futex, waking the worker into its flag check.
 The same hook also polls the stop flag every 10,000 instructions, so Stop interrupts code that never posts a frame.
 
@@ -403,12 +443,12 @@ The pieces, each with one job:
 - **`index.html` holds the entries.** Each is `<li><code>signature</code><span class="api-about">description</span></li>`; the description is hidden in the list and read by the search and the detail pane.
 - **`demos.lua` holds the demos.** Pure data, keyed by the entry's signature exactly as the list shows it.
   `test/demos_test.lua` checks that the keys and the list match both ways, and that every demo runs.
-- **`worker.js` records a program.** A `record` message runs code through the same `execute()` path as a run, but `_bridge_post_frame` appends a snapshot to a list instead of posting it and blocking: `{segments, turtles, bgcolor, prints, work, delay}`, where `work` is the time spent computing since the previous frame and `delay` is the speed-based pause after it.
+- **`worker.js` records a program.** A `record` message runs code through the same `execute()` path as a run, but `_bridge_post_frame` appends the frame to a list instead of posting it and blocking: `{reset, segments, turtles, bgcolor, prints, work, delay}`, with segments as a live frame has them, where `work` is the time spent computing since the previous frame and `delay` is the speed-based pause after it.
   The list starts with the blank canvas and is posted back whole as `recording`.
   The `ready` message carries the demos, as it carries the usage catalog.
 - **`command-preview.js` plays a recording.** It owns a second `worker.js` instance, so recording never waits behind (or disturbs) the learner's own run, and a second `Renderer` on the miniature canvas.
   The worker starts with the first demo shown, so with demos off no second Lua VM loads.
-  Playback spaces frames as a live run would (`work`, then the frame, then `delay` plus a small round-trip allowance), rendering at most one frame per display refresh, and reveals `print()` output under the canvas as the frames that printed it go up.
+  Playback spaces frames as a live run would (`work`, then the frame, then `delay` plus a small round-trip allowance), rendering at most one frame per display refresh (applying every frame up to it, through `framesToShow`), and reveals `print()` output under the canvas as the frames that printed it go up.
   The view is centered on the drawing's bounds and scaled down (never up) to fit; a recording is cached per program and canvas size.
   Demos run at the real canvas's size, so `screen_width()` reports what a run would.
 
@@ -639,7 +679,7 @@ Adding a flag means adding it to `flags.json`, marking the feature's elements in
 Standard anchor-preserving zoom: convert the cursor's screen position to turtle coordinates
 with the old scale, apply the clamped new scale, then re-solve for the view center that puts
 that turtle point back under the cursor. Since segments are stored in turtle space and the
-commit canvas is redrawn from the log every frame, zoom/pan/resize are all "free" — no
+renderer keeps every visible segment, zoom/pan/resize redraw the layers from them — no
 raster resampling, just a full vector replay.
 
 ---
@@ -662,7 +702,7 @@ raster resampling, just a full vector replay.
   the snapshot/commit protocol, so individual command implementations stay oblivious to undo.
 - **Bridge functions as the FFI seam.** Two JS→Lua entry points for waiting
   (`_bridge_post_frame`, `_bridge_wait_input`), one for input (`_bridge_input`), and a handful of Lua→JS pull accessors
-  (`_bridge_get_visible_segments`, `_bridge_get_turtle_states`, `_bridge_get_bgcolor`,
+  (`_bridge_take_frame`, `_bridge_get_turtle_states`, `_bridge_get_bgcolor`,
   `_bridge_get_tracer_n`, `_bridge_hard_reset`). Everything else crosses the boundary as
   plain data.
 - **Closure-based method tables instead of classes for the API.** `make_turtle_methods(core)`

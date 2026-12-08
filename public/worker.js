@@ -8,8 +8,9 @@
 //
 // Each animation substep in turtle_web.lua calls _bridge_post_frame() (a JS
 // function exposed as a Lua global). That function:
-//   1. Posts a {type:"frame", ...} message to the main thread with the current
-//      visible segment list, turtle states, and bgcolor.
+//   1. Posts a {type:"frame", ...} message to the main thread with the
+//      segments drawn since the last frame (or, on a reset, every visible
+//      segment), turtle states, and bgcolor. See turtle/frames.lua.
 //   2. Calls Atomics.wait(sabI32, 0, 0) to block until the main thread acks.
 //   3. After waking, checks sabI32[1] (stop flag) and throws if set.
 //
@@ -21,7 +22,10 @@
 //                                            program; lessons are the Lessons
 //                                            sidebar's chapters (turtle/lessons.lua)
 //   {type: "init-error", message}          — the VM failed to load
-//   {type: "frame", segments, turtles, bgcolor}
+//   {type: "frame", reset, segments, turtles, bgcolor}
+//                                          — reset false: segments are new since the
+//                                            last frame, to draw over it; reset true:
+//                                            they are the whole canvas, to start over
 //   {type: "ui", runId, ui}                — the program's controls and the input it
 //                                            wants (turtle/ui.lua via host.ui()), sent
 //                                            whenever they change; not acked
@@ -40,8 +44,9 @@
 //   {type: "recording", id, frames, error, truncated}
 //                                          — reply to "record": every frame the
 //                                            program posted, in order, each as
-//                                            {segments, turtles, bgcolor, ui, prints,
-//                                            work, delay}; error is the message if
+//                                            {reset, segments, turtles, bgcolor, ui,
+//                                            prints, work, delay}, segments as in
+//                                            "frame"; error is the message if
 //                                            the program threw, else null;
 //                                            truncated is true if it was cut off
 //                                            at MAX_RECORDED_FRAMES
@@ -112,6 +117,7 @@ async function initLua() {
         'turtle/vector.lua',
         'turtle/matrix.lua',
         'turtle/sandbox.lua',
+        'turtle/frames.lua',
         'turtle/host.lua',
         'turtle/turtle_web.lua',
     ];
@@ -211,10 +217,14 @@ function sleepMs(ms) {
     Atomics.wait(tmp, 0, 0, ms);
 }
 
-// What the canvas shows right now.
-function snapshot() {
+// What changed on the canvas since the last frame taken: the segments
+// added since (reset false) or all of them (reset true), and the turtles
+// and background as they are now. Frames must be applied in order.
+function takeFrame() {
+    const { reset, segments } = lua.global.get('_bridge_take_frame')();
     return {
-        segments: lua.global.get('_bridge_get_visible_segments')(),
+        reset,
+        segments,
         turtles:  lua.global.get('_bridge_get_turtle_states')(),
         bgcolor:  lua.global.get('_bridge_get_bgcolor')(),
     };
@@ -236,8 +246,8 @@ function postFrameAndWait(delayMs) {
     if (!sabI32) return;
 
     perf?.enter('take');
-    const frame = snapshot();
-    perf?.describe(frame.segments, true, delayMs);
+    const frame = takeFrame();
+    perf?.describe(frame.segments, frame.reset, delayMs);
     perf?.enter('post');
     flushPrints();
     flushUI();
@@ -302,11 +312,11 @@ function waitForInput() {
 // A recorded frame keeps what a live one would post, plus the print() output
 // that came before it, and the time a live run spends around it: work, the
 // ms of computing since the previous frame (running Lua, taking this
-// snapshot), and delay, the pause after it.
+// frame), and delay, the pause after it.
 function recordFrame(delayMs) {
     if (recording.length >= MAX_RECORDED_FRAMES) throw new Error('__STOPPED__');
     programWaited();
-    const frame = { ...snapshot(), ui: lua.global.get('_bridge_get_ui')(), prints: takePrints(), delay: delayMs || 0 };
+    const frame = { ...takeFrame(), ui: lua.global.get('_bridge_get_ui')(), prints: takePrints(), delay: delayMs || 0 };
     const now = performance.now();
     frame.work = now - recordedAt;
     recordedAt = now;
@@ -339,9 +349,12 @@ async function execute() {
 
         -- Counted since the last frame (worker.js resets it), so only code
         -- that runs this long without drawing, or waiting for input, stops.
+        -- Drawing with tracer(0) posts no frames, so the count starts over
+        -- too if the log has grown since it last reached the limit.
         _instructions_since_frame = 0
         local hook_calls = 0
         local LIMIT = 50000000
+        local logged = _bridge_get_log_length()
         debug.sethook(function()
             hook_calls = hook_calls + 1
             _instructions_since_frame = _instructions_since_frame + 1000
@@ -350,8 +363,14 @@ async function execute() {
                 error("__STOPPED__", 0)
             end
             if _instructions_since_frame >= LIMIT then
-                debug.sethook()
-                error("Possible infinite loop (ran " .. LIMIT .. " instructions without drawing)", 2)
+                local now = _bridge_get_log_length()
+                if now ~= logged then
+                    logged = now
+                    _instructions_since_frame = 0
+                else
+                    debug.sethook()
+                    error("Possible infinite loop (ran " .. LIMIT .. " instructions without drawing)", 2)
+                end
             end
         end, "", 1000)
 
