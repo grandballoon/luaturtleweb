@@ -217,6 +217,12 @@
       "concepts": ["linear-algebra"]
     },
     {
+      "id": "eigenvalues-from-trace",
+      "name": "Eigenvalues from trace and determinant",
+      "about": "Half the trace is the eigenvalues' mean and the determinant their product, which pins both down.",
+      "concepts": ["linear-algebra"]
+    },
+    {
       "id": "least-squares-line",
       "name": "Least squares",
       "about": "The line through scattered points whose squared misses add up to the least.",

@@ -1,4 +1,4 @@
--- Eigenvectors and eigenvalues, after "Essence of Linear Algebra", chapter 14.
+-- Eigenvalues from the trace and determinant: M v = lambda v
 --
 -- A transformation knocks most vectors off the line they started on. An
 -- eigenvector stays on its own line: M only stretches it, by a number
