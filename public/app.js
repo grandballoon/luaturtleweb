@@ -479,6 +479,7 @@ const lessons = feature('lessons') ? createLessonsPanel({
         code:           $('lessons-code'),
         run:            $('lessons-run'),
         open:           $('lessons-open'),
+        transcribe:     $('lessons-transcribe'),
         copy:           $('lessons-copy'),
         source:         $('lessons-source'),
         contents:       $('lessons-toc'),
@@ -486,11 +487,24 @@ const lessons = feature('lessons') ? createLessonsPanel({
         prev:           $('lessons-prev'),
         next:           $('lessons-next'),
         position:       $('lessons-position'),
+        programBar:     $('lessons-program-bar'),
+        transcribeStatus:    $('lessons-transcribe-status'),
+        transcribeMessage:   $('lessons-transcribe-message'),
+        transcribeMeterFill: $('lessons-transcribe-meter-fill'),
+        transcribeRun:       $('lessons-transcribe-run'),
+        transcribeStop:      $('lessons-transcribe-stop'),
     },
+    editor,
     headerBottom: () => document.querySelector('header').getBoundingClientRect().bottom,
     onRun:    (code) => { gamepad.closeMapping(); runLesson(code); },
     onOpen:   openInEditor,
-    onTranscribe: feature('transcribe') ? (page) => transcribe.start(`lesson:${page.id}`) : undefined,
+    onStartTranscribe: feature('transcribe') ? (page) => {
+        transcribe?.close();
+        editor.setValue('');
+        editor.focus();
+        setStatus(`Type "${page.title}" in · ${MOD_LABEL}Z brings your program back`);
+    } : undefined,
+    onRunTyped: () => { gamepad.closeMapping(); runCode(); },
     onClose:  () => editor.focus(),
 }) : null;
 if (lessons) {
@@ -501,8 +515,9 @@ if (lessons) {
 // ---- Transcribe ----
 
 // Typing a sample in starts from an empty editor; the editor's undo brings
-// the learner's program back.
+// the learner's program back. Stops any inline lessons transcription first.
 function startTranscribing(sample) {
+    lessons?.stopTranscribe();
     editor.setValue('');
     editor.focus();
     setStatus(`Type “${sample.title}” in · ${MOD_LABEL}Z brings your program back`);

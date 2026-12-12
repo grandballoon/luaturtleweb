@@ -10,16 +10,21 @@
 // anywhere, say beside the editor while they type a program in by hand.
 //
 // Owns: showing the page lessons.js picks, opening and closing, docking and
-// floating, the table of contents, what it remembers (localStorage: the
-// page, where it sits), and keys pressed inside it. Decisions live in
-// lessons.js and floating.js, which this only renders and applies.
-// Delegates: running a program, putting it in the editor, and typing it in
-// by hand to its owner (app.js), through onRun, onOpen and onTranscribe.
+// floating, the table of contents, inline transcription (typing a lesson's
+// program into the editor with green/red marks), what it remembers
+// (localStorage: the page, where it sits), and keys pressed inside it.
+// Decisions live in lessons.js, floating.js and transcribe.js; editor marks
+// come from editor-marks.js; this only renders and applies.
+// Delegates: running a program, putting it in the editor, clearing the
+// editor for transcription, and running the typed code to its owner
+// (app.js), through onRun, onOpen, onStartTranscribe and onRunTyped.
 
 import {
     lessonPages, pageIndex, pagerView, lessonIntro, contents, paragraphParts, keyAction, pageAfter, movePage,
     KIND_LABELS, lineNumbers, lineRange,
 } from './lessons.js';
+import { createEditorMarks } from './editor-marks.js';
+import { sampleLines } from './transcribe.js';
 import { clampRect, defaultRect, dragRect, resizeRect, edgesOf, readRect } from './floating.js';
 import { highlightLua } from './lua-highlight.js';
 import * as storage from './storage.js';
@@ -29,15 +34,18 @@ const MODE_KEY = 'luaturtle-lessons-mode';    // 'floating', or anything else fo
 const RECT_KEY = 'luaturtle-lessons-rect';    // the floating window's box
 const DONE_RESET_MS = 1500;
 
-// els: the panel's elements, by the ids in index.html. headerBottom()
+// els: the panel's elements, by the ids in index.html. editor: the page's
+// CodeMirror editor, used for inline transcription marks. headerBottom()
 // says where the page's header ends, so the window first floats below it.
 // onRun(code) runs a page's program; onOpen(code) puts it in the editor;
-// onTranscribe(page), when given, starts typing the page's program in by
-// hand (els.transcribe is its button); onClose() hands focus back.
-export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscribe, onClose }) {
+// onStartTranscribe(page) clears the editor to type the page's program;
+// onRunTyped() runs the user's typed code when transcription completes;
+// onClose() hands focus back.
+export function createLessonsPanel({ els, editor, headerBottom, onRun, onOpen, onStartTranscribe, onRunTyped, onClose }) {
     let pages = [];
     let index = 0;
     let showingContents = false;
+    let editorMarks = null;        // the active transcription session, or null
 
     // ---- Rendering ----
 
@@ -215,6 +223,7 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscr
     // ---- Moving ----
 
     function go(next) {
+        stopTranscribe();
         index = next;
         showingContents = false;
         storage.save(PAGE_KEY, pages[index].id);
@@ -254,15 +263,95 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscr
         if (!floating) close();
     });
 
-    // Typing it in happens in the editor, so a docked panel steps aside too.
-    if (onTranscribe && els.transcribe) {
-        els.transcribe.addEventListener('click', () => {
-            onTranscribe(pages[index]);
-            if (!floating) close();
+    // ---- Inline transcription ----
+
+    // Typing a lesson's program into the editor while reading the steps in
+    // the floating panel. The status bar replaces the button bar; editor
+    // marks show green for right lines, red for the mistake.
+
+    function showTranscribeStatus(visible) {
+        if (els.programBar) els.programBar.hidden = visible;
+        if (els.transcribeStatus) els.transcribeStatus.hidden = !visible;
+    }
+
+    // Replaces the gutter's plain text with per-line <div>s so each can
+    // show its state (done with a checkmark, current, error).
+    function buildGutterDivs(code) {
+        const count = code.split('\n').length;
+        const divs = Array.from({ length: count }, (_, i) => {
+            const div = document.createElement('div');
+            div.textContent = String(i + 1);
+            return div;
         });
+        els.codeLines.textContent = '';
+        els.codeLines.append(...divs);
+        els.codeLines.classList.add('lessons-gutter-lines');
+    }
+
+    // Restores the gutter to its normal plain-text line numbers.
+    function restoreGutter() {
+        els.codeLines.classList.remove('lessons-gutter-lines');
+        if (pages.length) {
+            els.codeLines.textContent = lineNumbers(pages[index].code);
+        }
+    }
+
+    function startTranscribe() {
+        if (!pages.length) return;
+        const page = pages[index];
+        stopTranscribe();
+
+        // Auto-float so the editor is accessible.
+        if (!floating) {
+            floating = true;
+            storage.save(MODE_KEY, 'floating');
+            applyPlacement();
+        }
+
+        // Let app.js clear the editor and close the Transcribe panel.
+        onStartTranscribe(page);
+
+        showTranscribeStatus(true);
+        els.transcribeStatus.dataset.state = 'empty';
+        els.transcribeMessage.textContent = 'Start typing the sample into the editor.';
+        els.transcribeMeterFill.style.width = '0';
+        els.transcribeRun.hidden = true;
+
+        buildGutterDivs(page.code);
+
+        editorMarks = createEditorMarks(editor, page.code, (result, _lines, message) => {
+            els.transcribeStatus.dataset.state = result.state;
+            els.transcribeMessage.textContent = message;
+            els.transcribeMeterFill.style.width = `${(100 * result.matched) / Math.max(1, result.total)}%`;
+            els.transcribeRun.hidden = result.state !== 'done';
+
+            // Mark each gutter line with its state.
+            const lines = sampleLines(page.code, result);
+            lines.forEach((line, i) => {
+                const state = line.state === 'current' && result.state === 'error' ? 'error' : line.state;
+                els.codeLines.children[i]?.setAttribute('data-state', state);
+            });
+        });
+
+        editorMarks.check();
+        editor.focus();
+    }
+
+    function stopTranscribe() {
+        if (!editorMarks) return;
+        editorMarks.dispose();
+        editorMarks = null;
+        showTranscribeStatus(false);
+        restoreGutter();
+    }
+
+    if (onStartTranscribe && els.transcribe) {
+        els.transcribe.addEventListener('click', startTranscribe);
     } else {
         els.transcribe?.remove();
     }
+    if (els.transcribeStop) els.transcribeStop.addEventListener('click', stopTranscribe);
+    if (els.transcribeRun) els.transcribeRun.addEventListener('click', () => onRunTyped());
 
     let copyReset = 0;
     els.copy.addEventListener('click', async () => {
@@ -367,6 +456,7 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscr
 
     function close() {
         if (!isOpen()) return;
+        stopTranscribe();
         els.panel.hidden = true;
         els.button.setAttribute('aria-expanded', 'false');
         els.button.classList.remove('active');
@@ -389,7 +479,7 @@ export function createLessonsPanel({ els, headerBottom, onRun, onOpen, onTranscr
     }
 
     return {
-        setLessons, open, close, toggle, isOpen,
+        setLessons, open, close, toggle, isOpen, stopTranscribe,
         hasFocus: () => els.panel.contains(document.activeElement),
     };
 }

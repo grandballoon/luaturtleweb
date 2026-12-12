@@ -108,6 +108,17 @@
                   <span class="copy-idle">Copy</span><span class="copy-done">Copied</span>
                 </button>
               </div>
+              <div id="lessons-transcribe-status" data-feature="transcribe" data-state="empty" hidden>
+                <p id="lessons-transcribe-message" role="status" aria-live="polite"></p>
+                <div id="lessons-transcribe-actions">
+                  <button id="lessons-transcribe-run" class="primary" hidden title="Run your program on the canvas">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none"/></svg>
+                    Run
+                  </button>
+                  <button id="lessons-transcribe-stop" title="Stop typing this sample">Stop</button>
+                </div>
+                <div id="lessons-transcribe-meter" aria-hidden="true"><span id="lessons-transcribe-meter-fill"></span></div>
+              </div>
               <div class="lessons-code">
                 <pre id="lessons-code-lines" class="lessons-gutter" aria-hidden="true"></pre>
                 <pre id="lessons-code" class="cm-s-turtle" aria-label="The example's program"></pre>
