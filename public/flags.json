@@ -1,7 +1,7 @@
 {
   "share": false,
   "export": true,
-  "lessons": "staging",
+  "lessons": true,
   "math-lessons": false,
   "transcribe": "staging"
 }

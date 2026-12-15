@@ -14,7 +14,8 @@
 // through onStart and onRun.
 
 import { sampleGroups, searchSamples, findSample } from './samples.js';
-import { checkTranscription, sampleLines, typedOkLines, progressText, posAt } from './transcribe.js';
+import { sampleLines, posAt } from './transcribe.js';
+import { createEditorMarks } from './editor-marks.js';
 import { lessonPages } from './lessons.js';
 import { programPath } from './library.js';
 import { highlightLua } from './lua-highlight.js';
@@ -33,7 +34,7 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
     let sample = null;          // the sample chosen, with its code once it has it
     let choosing = true;        // showing the picker rather than the sample
     let loadToken = 0;          // the latest library fetch, so a slow one can't win
-    let marks = { error: null, lines: [] };
+    let session = null;         // the active editor-marks session, or null
 
     function rebuild() {
         groups = sampleGroups(pages, catalog);
@@ -122,6 +123,7 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         render();
         if (await load(next)) {
             onStart(next);
+            startSession();
             check();
         }
     }
@@ -142,6 +144,7 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         }
         if (token !== loadToken || s !== sample) return false;
         renderSample();
+        startSession();
         check();
         return true;
     }
@@ -173,45 +176,37 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         els.message.textContent = text;
     }
 
-    // Checks the editor against the sample, and shows the result in the
-    // panel and as marks in the editor.
-    function check() {
-        clearMarks();
+    // Starts a new editor-marks session for the current sample, or
+    // disposes the old one. The session's onCheck callback handles the
+    // panel's row highlighting, status text, and meter.
+    function startSession() {
+        disposeSession();
         if (!isOpen() || choosing || sample?.code === undefined) return;
-        const typed = editor.getValue();
-        const result = checkTranscription(sample.code, typed);
-        const lines = sampleLines(sample.code, result);
-        showMessage(result.state, progressText(result, lines));
-        els.meterFill.style.width = `${(100 * result.matched) / Math.max(1, result.total)}%`;
-        els.run.hidden = result.state !== 'done';
+        session = createEditorMarks(editor, sample.code, (result, _lines, message) => {
+            const lines = sampleLines(sample.code, result);
+            showMessage(result.state, message);
+            els.meterFill.style.width = `${(100 * result.matched) / Math.max(1, result.total)}%`;
+            els.run.hidden = result.state !== 'done';
 
-        let current = null;
-        lines.forEach((line, i) => {
-            const state = line.state === 'current' && result.state === 'error' ? 'error' : line.state;
-            els.rows.children[i]?.setAttribute('data-state', state);
-            els.gutter.children[i]?.setAttribute('data-state', state);
-            if (line.state === 'current') current = i;
-        });
-        if (current !== null) keepInView(current);
-
-        marks.lines = typedOkLines(typed, result).map((line) => editor.addLineClass(line, 'gutter', 'transcribe-ok'));
-        if (result.error) {
-            const from = posAt(typed, result.error.from);
-            const to = posAt(typed, result.error.to);
-            marks.error = editor.markText(from, to, {
-                className: 'cm-transcribe-error', attributes: { title: result.error.message },
+            let current = null;
+            lines.forEach((line, i) => {
+                const state = line.state === 'current' && result.state === 'error' ? 'error' : line.state;
+                els.rows.children[i]?.setAttribute('data-state', state);
+                els.gutter.children[i]?.setAttribute('data-state', state);
+                if (line.state === 'current') current = i;
             });
-            marks.lines.push(editor.addLineClass(from.line, 'gutter', 'transcribe-wrong'));
-        }
+            if (current !== null) keepInView(current);
+        });
     }
 
-    function clearMarks() {
-        marks.error?.clear();
-        for (const handle of marks.lines) {
-            editor.removeLineClass(handle, 'gutter', 'transcribe-ok');
-            editor.removeLineClass(handle, 'gutter', 'transcribe-wrong');
-        }
-        marks = { error: null, lines: [] };
+    function disposeSession() {
+        if (!session) return;
+        session.dispose();
+        session = null;
+    }
+
+    function check() {
+        if (session) session.check();
     }
 
     // Scrolls the sample so the line to type now sits a third of the way
@@ -226,8 +221,6 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
             view.scrollTop = top - view.clientHeight / 3;
         }
     }
-
-    editor.on('changes', check);
 
     els.restart.addEventListener('click', () => {
         if (sample?.code === undefined) return;
@@ -247,10 +240,11 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         if (picking) {
             els.group.textContent = 'Transcribe';
             els.title.textContent = 'Pick a sample to type in';
-            clearMarks();
+            disposeSession();
             renderPicker();
         } else {
             renderSample();
+            startSession();
             check();
         }
     }
@@ -286,7 +280,7 @@ export function createTranscribePanel({ els, editor, onStart, onRun, focusEditor
         els.panel.hidden = true;
         els.button.setAttribute('aria-expanded', 'false');
         els.button.classList.remove('active');
-        clearMarks();
+        disposeSession();
         focusEditor();
     }
 

@@ -20,6 +20,16 @@ export function createLuaEditor(textarea) {
         extraKeys: {
             'Tab':       (cm) => cm.execCommand('insertSoftTab'),
             'Shift-Tab': (cm) => cm.execCommand('indentLess'),
+            'Backspace': (cm) => {
+                if (cm.somethingSelected()) return CodeMirror.Pass;
+                const cur = cm.getCursor();
+                if (cur.ch === 0) return CodeMirror.Pass;
+                const before = cm.getLine(cur.line).slice(0, cur.ch);
+                if (/[^ ]/.test(before)) return CodeMirror.Pass;
+                const tab = cm.getOption('indentUnit') || 4;
+                const target = Math.floor((cur.ch - 1) / tab) * tab;
+                cm.replaceRange('', { line: cur.line, ch: target }, cur);
+            },
         },
     });
 

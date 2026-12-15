@@ -103,10 +103,21 @@
                   Run
                 </button>
                 <button id="lessons-open" title="Put this program in the editor, to change it">Open in editor</button>
-                <button id="lessons-transcribe" data-feature="transcribe" title="Type this program in by hand, checked as you go">Type it in</button>
+                <button id="lessons-transcribe" data-feature="lessons" title="Type this program in by hand, checked as you go">Type it in</button>
                 <button id="lessons-copy" title="Copy this program">
                   <span class="copy-idle">Copy</span><span class="copy-done">Copied</span>
                 </button>
+              </div>
+              <div id="lessons-transcribe-status" data-feature="lessons" data-state="empty" hidden>
+                <p id="lessons-transcribe-message" role="status" aria-live="polite"></p>
+                <div id="lessons-transcribe-actions">
+                  <button id="lessons-transcribe-run" class="primary" hidden title="Run your program on the canvas">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z" fill="currentColor" stroke="none"/></svg>
+                    Run
+                  </button>
+                  <button id="lessons-transcribe-stop" title="Stop typing this sample">Stop</button>
+                </div>
+                <div id="lessons-transcribe-meter" aria-hidden="true"><span id="lessons-transcribe-meter-fill"></span></div>
               </div>
               <div class="lessons-code">
                 <pre id="lessons-code-lines" class="lessons-gutter" aria-hidden="true"></pre>
@@ -400,6 +411,15 @@
           </p>
         </div>
         <canvas id="turtle-canvas" aria-label="Turtle drawing" aria-describedby="canvas-hint"></canvas>
+        <div id="canvas-card" class="canvas-card" hidden>
+          <div class="canvas-card-header">
+            <span class="canvas-card-title"></span>
+            <button class="canvas-card-close" aria-label="Close">&times;</button>
+          </div>
+          <div class="canvas-card-info"></div>
+          <div class="canvas-card-choices"></div>
+        </div>
+        <div id="coord-tooltip" class="coord-tooltip" hidden></div>
         <button id="gamepad-chip" aria-label="Controller commands" title="Controller commands" aria-controls="gamepad-menu" hidden>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4"/><path d="M8 9v4"/><path d="M15 12h.01"/><path d="M18 10h.01"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
           <span class="btn-label">Controller</span>
