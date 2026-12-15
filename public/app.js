@@ -33,6 +33,7 @@ import { createTranscribePanel } from './transcribe-panel.js';
 import { CATALOG_PATH, programPaths, bookChapter } from './programming-in-lua.js';
 import { createRunner }         from './runner.js';
 import { createProgramInput }   from './program-input.js';
+import { createCanvasTools }    from './canvas-tools.js';
 import { createLuaEditor }      from './lua-editor.js';
 import * as storage             from './storage.js';
 import { isOn, resolveFlags }   from './flags.js';
@@ -233,6 +234,25 @@ terminal.open();
 
 const renderer = new Renderer($('turtle-canvas'));
 
+// A running program's clicks, drags and keys, and its controls.
+const programInput = createProgramInput({
+    canvas: $('turtle-canvas'),
+    renderer,
+    send: (event) => runner.input(event),
+    returnFocus: () => editor.focus(),
+});
+
+// Canvas coordinate tools: pins, hover, measure, ghost drag.
+const canvasTools = createCanvasTools({
+    canvas:   $('turtle-canvas'),
+    renderer,
+    panel:    $('canvas-panel'),
+    insertLine,
+    copyText: (text) => navigator.clipboard.writeText(text).catch(() => {}),
+});
+
+renderer.setAfterComposite((ctx, w, h) => canvasTools.draw(ctx, w, h));
+
 initCanvasView(renderer, {
     panel:     $('canvas-panel'),
     canvas:    $('turtle-canvas'),
@@ -241,15 +261,7 @@ initCanvasView(renderer, {
     zoomReset: $('btn-zoom-reset'),
     zoomLabel: $('zoom-label'),
     gridBtn:   $('btn-grid'),
-    claimPointer: (e) => programInput.claims(e),
-});
-
-// A running program's clicks, drags and keys, and its controls.
-const programInput = createProgramInput({
-    canvas: $('turtle-canvas'),
-    renderer,
-    send: (event) => runner.input(event),
-    returnFocus: () => editor.focus(),
+    claimPointer: (e) => programInput.claims(e) || canvasTools.claims(e),
 });
 
 initSplitter($('main'), $('splitter'), { onResize: () => editor.refresh() });
@@ -300,10 +312,14 @@ const runner = createRunner({
     onStart({ fromEditor }) {
         terminal.clear();
         clearError();
+        canvasTools.clearPins();
         setStatus(fromEditor ? 'Running' : "Running the lesson's program", 'running');
     },
     onPrint: (lines) => terminal.print(lines),
-    onUI: (ui) => programInput.setUI(ui),
+    onUI(ui) {
+        programInput.setUI(ui);
+        canvasTools.setUI(Boolean(ui?.active));
+    },
     onListen() {
         setStatus('Waiting for clicks and keys · Esc stops', 'running');
     },
@@ -498,12 +514,12 @@ const lessons = feature('lessons') ? createLessonsPanel({
     headerBottom: () => document.querySelector('header').getBoundingClientRect().bottom,
     onRun:    (code) => { gamepad.closeMapping(); runLesson(code); },
     onOpen:   openInEditor,
-    onStartTranscribe: feature('transcribe') ? (page) => {
+    onStartTranscribe: (page) => {
         transcribe?.close();
         editor.setValue('');
         editor.focus();
         setStatus(`Type "${page.title}" in · ${MOD_LABEL}Z brings your program back`);
-    } : undefined,
+    },
     onRunTyped: () => { gamepad.closeMapping(); runCode(); },
     onClose:  () => editor.focus(),
 }) : null;

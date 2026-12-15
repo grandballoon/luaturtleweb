@@ -57,8 +57,18 @@ export class Renderer {
         this._lastUI       = null;    // the program's controls (turtle/ui.lua's layout)
         this._uiActive     = false;   // whether the program still listens to them
 
+        this._afterComposite = null;
+
         this._initLayers();
     }
+
+    // A callback drawn over the live composite (pins, hover, etc.) but not
+    // the PNG export.  Keeps the renderer decoupled from canvas-tools.
+    setAfterComposite(fn) { this._afterComposite = fn; }
+
+    // The latest turtles and segments the canvas shows (read by canvas-tools).
+    get lastTurtles()  { return this._lastTurtles; }
+    get lastSegments() { return this._lastSegments; }
 
     // ---- Coordinate transform ----
 
@@ -181,8 +191,10 @@ export class Renderer {
     // The background, grid, layers, turtle heads and controls, onto the canvas.
     composite() {
         const dpr = window.devicePixelRatio || 1;
-        this._composite(this.ctx, this.canvas.width / dpr, this.canvas.height / dpr,
-                        this.gridVisible);
+        const cssW = this.canvas.width / dpr;
+        const cssH = this.canvas.height / dpr;
+        this._composite(this.ctx, cssW, cssH, this.gridVisible);
+        if (this._afterComposite) this._afterComposite(this.ctx, cssW, cssH);
     }
 
     // Coalesce viewport-driven redraws (wheel, drag, pinch) to one per frame.
