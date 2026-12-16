@@ -124,14 +124,19 @@ const unique = (names) => [...new Set(names)].sort();
 // Flags that choose content rather than show a control, so they have no
 // elements of their own: math-lessons adds the math curriculum to the
 // Lessons and Transcribe panels.
-const CONTENT_FLAGS = ['math-lessons'];
+const CONTENT_FLAGS = ['inline-transcribe', 'math-lessons'];
+
+// Flags that mark DOM elements with data-feature but need no feature()
+// guard in app.js: the flag system removes their elements at load time,
+// so there is nothing left to wire.
+const DOM_ONLY_FLAGS = ['vectors'];
 
 test('every flag marks its elements on the page and guards its wiring', () => {
     const flagNames = unique(Object.keys(JSON.parse(read('flags.json'))));
     const marked = unique([...read('index.html').matchAll(/\bdata-feature="([^"]+)"/g)].map(m => m[1]));
     const guarded = unique([...read('app.js').matchAll(/\bfeature\('([^']+)'\)/g)].map(m => m[1]));
     assert.deepEqual(marked, flagNames.filter((name) => !CONTENT_FLAGS.includes(name)));
-    assert.deepEqual(guarded, flagNames);
+    assert.deepEqual(guarded, flagNames.filter((name) => !DOM_ONLY_FLAGS.includes(name)));
 });
 
 test('the stylesheet hides flagged elements until the flags are decided', () => {

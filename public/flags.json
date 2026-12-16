@@ -3,5 +3,7 @@
   "export": true,
   "lessons": true,
   "math-lessons": false,
-  "transcribe": "staging"
+  "transcribe": false,
+  "inline-transcribe": "staging",
+  "vectors": false
 }

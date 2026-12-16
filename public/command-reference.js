@@ -42,10 +42,14 @@
 // the search bar, so copy-then-paste works without closing the overlay.
 
 import { highlightLua } from './lua-highlight.js';
+import { clampRect, defaultRect, dragRect, resizeRect, edgesOf, readRect } from './floating.js';
+import { LUA_IDIOMS } from './lua-idioms.js';
 import * as storage from './storage.js';
 
 const DONE_RESET_MS = 1500;
 const DEMOS_KEY = 'luaturtle-reference-demos';   // 'on', or anything else for off
+const REF_MODE_KEY = 'luaturtle-reference-mode';    // 'floating', or anything else for docked
+const REF_RECT_KEY = 'luaturtle-reference-rect';    // the floating window's box
 const ICON_OPEN = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 const ICON_DONE = '<path class="icon-done" d="M20 6 9 17l-5-5"/></svg>';
 const COPY_ICON = ICON_OPEN
@@ -151,9 +155,9 @@ function hasTextSelection() {
 // demoToggle: the button that turns demos on and off.
 // shortcut, demoShortcut: labels for the owner's shortcuts that open it and
 //   toggle demos, as shown; keyShortcuts: the same, for aria-keyshortcuts.
-export function initCommandReference({ overlay, button, preview, dock, demoToggle, shortcut, demoShortcut, keyShortcuts, copyShortcut, insertShortcut, onToggle, onClose, onPaste, onInsert }) {
+export function initCommandReference({ panel, overlay, button, preview, dock, demoToggle, detach, close: closeBtn, resize, header, headerBottom, tabCommands, tabLua, luaList, shortcut, demoShortcut, keyShortcuts, copyShortcut, insertShortcut, onToggle, onClose, onPaste, onInsert }) {
     const search      = overlay.querySelector('#api-search');
-    const sections    = [...overlay.querySelectorAll('.api-section')];
+    const cmdSections = [...overlay.querySelectorAll('#api-list .api-section')];
     const empty       = overlay.querySelector('#api-empty');
     const emptyQuery  = overlay.querySelector('#api-empty-query');
     const list        = overlay.querySelector('#api-list');
@@ -168,10 +172,13 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
     let demos = {};        // signature → demo program; empty until the worker is ready
     let shown = false;     // open: its panel isn't collapsed
     let demosOn = storage.load(DEMOS_KEY) === 'on';
+    let floating = storage.load(REF_MODE_KEY) === 'floating';
+    let rect = readRect(storage.loadJSON(REF_RECT_KEY));
+    let activeTab = 'commands';   // 'commands' | 'lua'
 
     // Each row keeps its signature and description, since its text later
     // includes the buttons and, while selected, the hint.
-    for (const row of overlay.querySelectorAll('.api-section li')) {
+    for (const row of overlay.querySelectorAll('#api-list .api-section li')) {
         const call = row.querySelector('code');
         const text = call.textContent.trim();
         row.dataset.command = text;
@@ -180,6 +187,42 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
             createInsertButton(`Insert ${text} into the editor`, () => text, onInsert),
             createCopyButton(`Copy ${text}`, () => text, () => { picked = true; }),
         ));
+    }
+
+    // ---- Lua tab: build the Lua list from the data file ----
+
+    const luaSections = [];
+    for (const group of LUA_IDIOMS) {
+        const section = document.createElement('section');
+        section.className = 'api-section';
+        const h2 = document.createElement('h2');
+        h2.textContent = group.title;
+        const ul = document.createElement('ul');
+        ul.className = 'api-rows';
+        for (const item of group.items) {
+            const li = document.createElement('li');
+            li.dataset.command = item.name;
+            li.dataset.about = item.about;
+            li.dataset.code = item.code;
+            const code = document.createElement('code');
+            code.textContent = item.name;
+            const about = document.createElement('span');
+            about.className = 'api-about';
+            about.textContent = item.about;
+            li.append(code, about, actionGroup(
+                createInsertButton(`Insert ${item.name} into the editor`, () => item.code, onInsert),
+                createCopyButton(`Copy ${item.name}`, () => item.code, () => { picked = true; }),
+            ));
+            ul.append(li);
+        }
+        section.append(h2, ul);
+        luaSections.push(section);
+        luaList.append(section);
+    }
+
+    // The active tab's sections.
+    function activeSections() {
+        return activeTab === 'commands' ? cmdSections : luaSections;
     }
 
     let demo = null;   // the demo program in the detail pane
@@ -198,12 +241,12 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
     copyKey.textContent = copyShortcut;
     insertKey.textContent = insertShortcut;
 
-    const visibleRows = () => sections
+    const visibleRows = () => activeSections()
         .filter((section) => !section.hidden)
         .flatMap((section) => [...section.querySelectorAll('li')].filter((row) => !row.hidden));
 
     const isOpen = () => shown;
-    const hasFocus = () => overlay.contains(document.activeElement);
+    const hasFocus = () => (floating ? panel : overlay).contains(document.activeElement);
 
     // Selects row (or nothing, with null) and shows it in the detail pane.
     // The buttons and hint show on a row only once the learner is choosing rows.
@@ -229,19 +272,30 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
     function showDetail() {
         detail.classList.toggle('empty', !selected);
         if (!selected || !isOpen()) return preview.stop();
-        const { command, about } = selected.dataset;
-        const next = Object.hasOwn(demos, command) ? demos[command] : null;
-        if (next !== demo) {
-            demoCopy.reset();
-            demoInsert.reset();
+        const { command, about, code: snippet } = selected.dataset;
+        const isLua = activeTab === 'lua';
+        // Lua snippets have no animated demo; the "turn on demos" note hides.
+        detail.classList.toggle('lua-tab', isLua);
+        if (isLua) {
+            const next = snippet || null;
+            if (next !== demo) { demoCopy.reset(); demoInsert.reset(); }
+            demo = next;
+            detailCall.textContent = command;
+            detailAbout.textContent = about;
+            highlightLua(demo ?? '', detailCode);
+            detailDemo.hidden = demo === null;
+            preview.stop();
+        } else {
+            const next = Object.hasOwn(demos, command) ? demos[command] : null;
+            if (next !== demo) { demoCopy.reset(); demoInsert.reset(); }
+            demo = next;
+            detailCall.textContent = command;
+            detailAbout.textContent = about;
+            highlightLua(demo ?? '', detailCode);
+            detailDemo.hidden = demo === null;
+            if (demo === null || !demosOn) preview.stop();
+            else preview.show(demo);
         }
-        demo = next;
-        detailCall.textContent = command;
-        detailAbout.textContent = about;
-        highlightLua(demo ?? '', detailCode);
-        detailDemo.hidden = demo === null;
-        if (demo === null || !demosOn) preview.stop();
-        else preview.show(demo);
     }
 
     function setDemosOn(on) {
@@ -272,7 +326,7 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
     // Selects the first row of the neighbouring section. From no selection, ↓
     // lands on the first section and ↑ on the last.
     function jumpSection(direction) {
-        const visible = sections.filter((section) => !section.hidden);
+        const visible = activeSections().filter((section) => !section.hidden);
         if (!visible.length) return;
         picked = true;
         const index = visible.indexOf(selected?.closest('.api-section'));
@@ -288,7 +342,7 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
         picked = false;
         hint.remove();   // first, or its text would match the query
         let anyMatch = false;
-        for (const section of sections) {
+        for (const section of activeSections()) {
             let sectionMatch = false;
             for (const row of section.querySelectorAll('li')) {
                 const match = !q || row.textContent.toLowerCase().includes(q);
@@ -300,9 +354,108 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
         }
         empty.hidden = anyMatch;
         emptyQuery.textContent = query.trim();
-        list.scrollTop = 0;
+        const activeList = activeTab === 'commands' ? list : luaList;
+        activeList.scrollTop = 0;
         select(visibleRows()[0] ?? null);
     }
+
+    // ---- Docked or floating ----
+
+    function view() {
+        return { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
+    }
+
+    function place(box) {
+        rect = box;
+        const style = panel.style;
+        style.left = `${box.x}px`;
+        style.top = `${box.y}px`;
+        style.width = `${box.width}px`;
+        style.height = `${box.height}px`;
+    }
+
+    function applyPlacement() {
+        panel.classList.toggle('floating', floating);
+        // Floating removes the dock's collapsed class (which hides children)
+        // since the floating panel manages its own visibility with hidden.
+        if (floating) panel.classList.remove('collapsed');
+        const label = floating ? 'Dock under the editor' : 'Detach into a window you can move';
+        detach.setAttribute('aria-pressed', String(floating));
+        detach.setAttribute('aria-label', label);
+        detach.title = label;
+        if (floating) place(clampRect(rect ?? defaultRect(view(), headerBottom()), view()));
+        else panel.removeAttribute('style');
+    }
+
+    detach.addEventListener('click', () => {
+        floating = !floating;
+        storage.save(REF_MODE_KEY, floating ? 'floating' : 'docked');
+        applyPlacement();
+        if (floating) {
+            // When first detaching, make sure it's open.
+            if (!shown) {
+                search.value = '';
+                shown = true;
+                filter('');
+            }
+            button.classList.toggle('active', shown);
+            button.setAttribute('aria-expanded', String(shown));
+            onToggle(shown);
+        } else {
+            // Docking back: open the dock to match the shown state.
+            if (shown) dock.open();
+        }
+        search.focus();
+    });
+
+    closeBtn.addEventListener('click', () => {
+        if (floating) {
+            panel.hidden = true;
+            shown = false;
+            button.classList.remove('active');
+            button.setAttribute('aria-expanded', 'false');
+            onToggle(false);
+            select(null);
+            onClose();
+        }
+    });
+
+    // Dragging `handle` changes the box by the pointer's travel through
+    // `move` (dragging it, or resizing it by some edges), and stores where
+    // it ends.
+    function dragWith(handle, move, ignore) {
+        handle.addEventListener('pointerdown', (e) => {
+            if (!floating || e.button !== 0 || (ignore && e.target.closest(ignore))) return;
+            e.preventDefault();
+            const start = { x: e.clientX, y: e.clientY, rect };
+            handle.setPointerCapture(e.pointerId);
+            panel.classList.add('moving');
+            const onMove = (m) => place(move(start.rect, m.clientX - start.x, m.clientY - start.y, view()));
+            const onUp = () => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUp);
+                handle.removeEventListener('pointercancel', onUp);
+                panel.classList.remove('moving');
+                storage.saveJSON(REF_RECT_KEY, rect);
+            };
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onUp);
+            handle.addEventListener('pointercancel', onUp);
+        });
+    }
+
+    dragWith(header, dragRect, 'button');
+    for (const handle of resize.querySelectorAll('[data-edges]')) {
+        const edges = edgesOf(handle.dataset.edges);
+        dragWith(handle, (box, dx, dy, v) => resizeRect(box, edges, dx, dy, v));
+    }
+
+    // A smaller window pulls the floating panel back into view.
+    addEventListener('resize', () => {
+        if (floating && rect) place(clampRect(rect, view()));
+    });
+
+    // ---- Opening and closing ----
 
     // Set before opening or collapsing the panel, so the panel's report of
     // the change finds nothing left to do.
@@ -317,7 +470,12 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
         if (shown) return;
         search.value = '';
         setShown(true);
-        dock.open();
+        if (floating) {
+            panel.hidden = false;
+            applyPlacement();
+        } else {
+            dock.open();
+        }
         filter('');
     }
 
@@ -328,14 +486,19 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
 
     function close() {
         setShown(false);
-        dock.close();
+        if (floating) {
+            panel.hidden = true;
+        } else {
+            dock.close();
+        }
         select(null);
         onClose();
     }
 
-    // The learner opened or collapsed the panel from its header.
+    // The learner opened or collapsed the panel from its header (only
+    // relevant when docked; floating has no dock caret).
     function dockChanged(visible) {
-        if (visible === shown) return;
+        if (floating || visible === shown) return;
         if (visible) return open();
         const hadFocus = hasFocus();
         setShown(false);
@@ -345,13 +508,34 @@ export function initCommandReference({ overlay, button, preview, dock, demoToggl
 
     const toggle = () => (isOpen() ? close() : open());
 
+    // ---- Tab switching ----
+
+    function switchTab(tab) {
+        if (tab === activeTab) return;
+        activeTab = tab;
+        tabCommands.setAttribute('aria-selected', String(tab === 'commands'));
+        tabLua.setAttribute('aria-selected', String(tab === 'lua'));
+        list.hidden = tab !== 'commands';
+        luaList.hidden = tab !== 'lua';
+        // The Demos toggle only applies to the Commands tab.
+        demoToggle.hidden = tab !== 'commands';
+        search.placeholder = tab === 'commands' ? 'Search commands' : 'Search Lua snippets';
+        search.value = '';
+        filter('');
+    }
+
+    tabCommands.addEventListener('click', () => switchTab('commands'));
+    tabLua.addEventListener('click', () => switchTab('lua'));
+
     search.addEventListener('input', () => filter(search.value));
-    list.addEventListener('click', (e) => {
+    function onListClick(e) {
         const row = e.target.closest('.api-section li');
         if (!row || (row === selected && picked)) return;
         picked = true;
         select(row);
-    });
+    }
+    list.addEventListener('click', onListClick);
+    luaList.addEventListener('click', onListClick);
     // A paste into the search bar while the learner is still typing a query
     // stays there; any other paste in the overlay is meant for the editor.
     overlay.addEventListener('paste', (e) => {
