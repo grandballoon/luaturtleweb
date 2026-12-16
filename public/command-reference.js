@@ -192,32 +192,34 @@ export function initCommandReference({ panel, overlay, button, preview, dock, de
     // ---- Lua tab: build the Lua list from the data file ----
 
     const luaSections = [];
-    for (const group of LUA_IDIOMS) {
-        const section = document.createElement('section');
-        section.className = 'api-section';
-        const h2 = document.createElement('h2');
-        h2.textContent = group.title;
-        const ul = document.createElement('ul');
-        ul.className = 'api-rows';
-        for (const item of group.items) {
-            const li = document.createElement('li');
-            li.dataset.command = item.name;
-            li.dataset.about = item.about;
-            li.dataset.code = item.code;
-            const code = document.createElement('code');
-            code.textContent = item.name;
-            const about = document.createElement('span');
-            about.className = 'api-about';
-            about.textContent = item.about;
-            li.append(code, about, actionGroup(
-                createInsertButton(`Insert ${item.name} into the editor`, () => item.code, onInsert),
-                createCopyButton(`Copy ${item.name}`, () => item.code, () => { picked = true; }),
-            ));
-            ul.append(li);
+    if (luaList) {
+        for (const group of LUA_IDIOMS) {
+            const section = document.createElement('section');
+            section.className = 'api-section';
+            const h2 = document.createElement('h2');
+            h2.textContent = group.title;
+            const ul = document.createElement('ul');
+            ul.className = 'api-rows';
+            for (const item of group.items) {
+                const li = document.createElement('li');
+                li.dataset.command = item.name;
+                li.dataset.about = item.about;
+                li.dataset.code = item.code;
+                const code = document.createElement('code');
+                code.textContent = item.name;
+                const about = document.createElement('span');
+                about.className = 'api-about';
+                about.textContent = item.about;
+                li.append(code, about, actionGroup(
+                    createInsertButton(`Insert ${item.name} into the editor`, () => item.code, onInsert),
+                    createCopyButton(`Copy ${item.name}`, () => item.code, () => { picked = true; }),
+                ));
+                ul.append(li);
+            }
+            section.append(h2, ul);
+            luaSections.push(section);
+            luaList.append(section);
         }
-        section.append(h2, ul);
-        luaSections.push(section);
-        luaList.append(section);
     }
 
     // The active tab's sections.
@@ -524,8 +526,8 @@ export function initCommandReference({ panel, overlay, button, preview, dock, de
         filter('');
     }
 
-    tabCommands.addEventListener('click', () => switchTab('commands'));
-    tabLua.addEventListener('click', () => switchTab('lua'));
+    tabCommands?.addEventListener('click', () => switchTab('commands'));
+    tabLua?.addEventListener('click', () => switchTab('lua'));
 
     search.addEventListener('input', () => filter(search.value));
     function onListClick(e) {
@@ -535,7 +537,7 @@ export function initCommandReference({ panel, overlay, button, preview, dock, de
         select(row);
     }
     list.addEventListener('click', onListClick);
-    luaList.addEventListener('click', onListClick);
+    luaList?.addEventListener('click', onListClick);
     // A paste into the search bar while the learner is still typing a query
     // stays there; any other paste in the overlay is meant for the editor.
     overlay.addEventListener('paste', (e) => {

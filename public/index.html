@@ -164,7 +164,7 @@
           <button id="reference-close" class="icon-button" aria-label="Close command reference" title="Close (Esc)">&times;</button>
         </div>
         <div id="api-overlay" class="dock-body" tabindex="-1">
-          <div id="api-tabs" role="tablist">
+          <div id="api-tabs" role="tablist" data-feature="trig">
             <button id="api-tab-commands" class="api-tab" role="tab" aria-selected="true" aria-controls="api-list">Commands</button>
             <button id="api-tab-lua" class="api-tab" role="tab" aria-selected="false" aria-controls="api-lua-list">Lua</button>
           </div>
@@ -336,7 +336,7 @@
                   <li><code>M:rank()</code><span class="api-about">How many dimensions M's output has</span></li>
                 </ul>
               </section>
-              <section class="api-section">
+              <section class="api-section" data-feature="trig">
                 <h2>Trigonometry</h2>
                 <ul class="api-rows">
                   <li><code>sin(degrees)</code><span class="api-about">Sine of an angle in degrees, the unit turtles turn in (math.sin takes radians)</span></li>
@@ -345,7 +345,7 @@
               </section>
               <p id="api-empty" hidden>No commands match <q id="api-empty-query"></q></p>
             </div>
-            <div id="api-lua-list" hidden></div>
+            <div id="api-lua-list" data-feature="trig" hidden></div>
             <section id="api-detail" aria-label="Selected command">
               <h2 id="api-detail-call"></h2>
               <p id="api-detail-about" aria-live="polite"></p>
