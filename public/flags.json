@@ -5,6 +5,6 @@
   "math-lessons": false,
   "transcribe": false,
   "inline-transcribe": "staging",
-  "vectors": false,
-  "trig": false
+  "vectors": true,
+  "trig": true
 }
