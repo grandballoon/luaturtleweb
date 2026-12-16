@@ -6,6 +6,6 @@
   "transcribe": false,
   "inline-transcribe": "staging",
   "vectors": true,
-  "trig": true,
+  "trig": "staging",
   "controls": false
 }
