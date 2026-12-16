@@ -129,7 +129,7 @@ const CONTENT_FLAGS = ['inline-transcribe', 'math-lessons'];
 // Flags that mark DOM elements with data-feature but need no feature()
 // guard in app.js: the flag system removes their elements at load time,
 // so there is nothing left to wire.
-const DOM_ONLY_FLAGS = ['trig', 'vectors', 'controls'];
+const DOM_ONLY_FLAGS = ['trig', 'vectors', 'matrix', 'controls'];
 
 test('every flag marks its elements on the page and guards its wiring', () => {
     const flagNames = unique(Object.keys(JSON.parse(read('flags.json'))));
