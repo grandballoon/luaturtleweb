@@ -154,11 +154,20 @@
       <section id="reference-panel" class="dock" aria-label="Command reference">
         <div id="reference-header" class="dock-header">
           <button id="reference-caret" class="dock-caret" aria-label="Toggle command reference" aria-controls="api-overlay"><span class="dock-caret-icon">&#9660;</span></button>
+          <button id="reference-detach" class="icon-button quiet" aria-pressed="false">
+            <svg class="icon icon-detach" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+            <svg class="icon icon-dock" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
           <h2 class="dock-title">Commands</h2>
           <span class="dock-hint" aria-hidden="true"><kbd id="reference-focus-key" class="kbd"></kbd> focus</span>
           <button id="api-demo-toggle" class="dock-toggle" aria-pressed="false">Demos <kbd id="api-demo-key" class="kbd" aria-hidden="true"></kbd></button>
+          <button id="reference-close" class="icon-button" aria-label="Close command reference" title="Close (Esc)">&times;</button>
         </div>
         <div id="api-overlay" class="dock-body" tabindex="-1">
+          <div id="api-tabs" role="tablist">
+            <button id="api-tab-commands" class="api-tab" role="tab" aria-selected="true" aria-controls="api-list">Commands</button>
+            <button id="api-tab-lua" class="api-tab" role="tab" aria-selected="false" aria-controls="api-lua-list">Lua</button>
+          </div>
           <div id="api-header">
             <div id="api-searchbar">
               <label id="api-search-field">
@@ -295,7 +304,7 @@
                   <li><code>towards(x, y)</code><span class="api-about">Returns angle towards point</span></li>
                 </ul>
               </section>
-              <section class="api-section">
+              <section class="api-section" data-feature="vectors">
                 <h2>Vectors</h2>
                 <ul class="api-rows">
                   <li><code>vec(x, y)</code><span class="api-about">A vector: an arrow you can add, scale and turn</span></li>
@@ -311,7 +320,7 @@
                   <li><code>v:rotate(angle, toward)</code><span class="api-about">Turned toward a perpendicular vector, in any dimension: cos(angle) v + sin(angle) toward</span></li>
                 </ul>
               </section>
-              <section class="api-section">
+              <section class="api-section" data-feature="vectors">
                 <h2>Matrices</h2>
                 <ul class="api-rows">
                   <li><code>mat(i, j)</code><span class="api-about">A transformation: the vectors i-hat and j-hat land on, as its columns</span></li>
@@ -336,6 +345,7 @@
               </section>
               <p id="api-empty" hidden>No commands match <q id="api-empty-query"></q></p>
             </div>
+            <div id="api-lua-list" hidden></div>
             <section id="api-detail" aria-label="Selected command">
               <h2 id="api-detail-call"></h2>
               <p id="api-detail-about" aria-live="polite"></p>
@@ -349,6 +359,16 @@
               <pre id="api-preview-output" aria-label="The example's printed output" hidden></pre>
             </section>
           </div>
+        </div>
+        <div id="reference-resize" aria-hidden="true">
+          <div class="reference-edge" data-edges="top"></div>
+          <div class="reference-edge" data-edges="right"></div>
+          <div class="reference-edge" data-edges="bottom"></div>
+          <div class="reference-edge" data-edges="left"></div>
+          <div class="reference-edge" data-edges="top left"></div>
+          <div class="reference-edge" data-edges="top right"></div>
+          <div class="reference-edge" data-edges="bottom left"></div>
+          <div class="reference-edge reference-grip" data-edges="bottom right" title="Drag any edge or corner to resize"></div>
         </div>
       </section>
     </div>

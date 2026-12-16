@@ -434,11 +434,20 @@ const referenceDock = createDock({
 });
 
 const commandRef = initCommandReference({
+    panel: $('reference-panel'),
     overlay: $('api-overlay'),
     button: $('btn-api'),
     preview: commandPreview,
     dock: referenceDock,
     demoToggle: $('api-demo-toggle'),
+    detach: $('reference-detach'),
+    close: $('reference-close'),
+    resize: $('reference-resize'),
+    header: $('reference-header'),
+    headerBottom: () => document.querySelector('header').getBoundingClientRect().bottom,
+    tabCommands: $('api-tab-commands'),
+    tabLua: $('api-tab-lua'),
+    luaList: $('api-lua-list'),
     shortcut: API_SHORTCUT,
     demoShortcut: DEMO_SHORTCUT,
     keyShortcuts: { focus: `${ARIA_MOD}+K`, demos: `${ARIA_MOD}+Shift+D` },
@@ -472,6 +481,7 @@ function openInEditor(code) {
 }
 
 const lessons = feature('lessons') ? createLessonsPanel({
+    inlineTranscribe: feature('inline-transcribe'),
     els: {
         panel:          $('lessons-panel'),
         button:         $('btn-lessons'),

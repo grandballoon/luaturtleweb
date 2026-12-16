@@ -33,7 +33,7 @@ local function reference_sections()
     local html = file:read("*a")
     file:close()
     local sections = {}
-    for body in html:gmatch('<section class="api%-section">(.-)</section>') do
+    for body in html:gmatch('<section class="api%-section"[^>]*>(.-)</section>') do
         local section = { title = unescape(body:match("<h2>(.-)</h2>")), commands = {} }
         for call, about in body:gmatch('<li><code>(.-)</code><span class="api%-about">(.-)</span></li>') do
             section.commands[#section.commands + 1] = { call = unescape(call), about = unescape(about) }
