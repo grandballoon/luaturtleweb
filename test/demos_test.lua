@@ -29,7 +29,7 @@ local function reference_calls()
     local html = file:read("a")
     file:close()
     local calls = {}
-    for call in html:gmatch("<li><code>(.-)</code>") do
+    for call in html:gmatch("<li[^>]*><code>(.-)</code>") do
         calls[#calls + 1] = call:gsub("&quot;", '"'):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
     end
     return calls

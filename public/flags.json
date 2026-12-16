@@ -1,10 +1,11 @@
 {
   "share": false,
   "export": true,
-  "lessons": true,
+  "lessons": "staging",
   "math-lessons": false,
   "transcribe": false,
   "inline-transcribe": "staging",
   "vectors": true,
-  "trig": true
+  "trig": true,
+  "controls": false
 }
